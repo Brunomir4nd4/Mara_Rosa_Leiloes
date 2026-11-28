@@ -1,5 +1,6 @@
 import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
 import { createGroup } from "../../../../lib/chat";
+import { logEvent } from "../../../../lib/logs";
 import { canManageGroups, sender } from "../access";
 import { activeNames, cleanName, idList } from "./shared";
 
@@ -19,6 +20,7 @@ export async function POST(request) {
     const members = idList(b?.members, names).filter((id) => id !== user.id);
     if (!members.length) return fail("Escolha ao menos um participante.", 400);
     const id = await createGroup({ name, members, by: sender(user) });
+    await logEvent({ type: "chat.group_create", request, user, message: `${user.name} criou o grupo "${name}"`, meta: { chatId: id, group: name, members: members.length + 1 } });
     return json({ id }, 201);
   } catch (e) {
     return serverError(e);

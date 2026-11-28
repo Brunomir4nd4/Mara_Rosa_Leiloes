@@ -1,5 +1,6 @@
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
+import SessionPing from "./_ui/SessionPing";
 
 const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-body" });
 const condensed = Barlow_Condensed({ subsets: ["latin"], weight: ["700", "800"], variable: "--font-display" });
@@ -15,7 +16,7 @@ export default function RootLayout({ children }) {
         {/* aplica o tema salvo antes de pintar (todas as páginas), sem piscar ao trocar de tela */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<SessionPing /></body>
     </html>
   );
 }

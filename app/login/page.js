@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCpf, isValidCpf } from "../../lib/cpf";
 import PageTheme from "../_ui/PageTheme";
@@ -30,6 +30,22 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  // cliente já logado (o middleware deixa ele abrir o /login): mostra quem é, com atalho para o catálogo e para sair
+  const [client, setClient] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).then((me) => {
+      if (alive && me?.role === "CLIENTE") setClient(me);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setClient(null);
+    router.refresh();
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -57,7 +73,8 @@ export default function LoginPage() {
         return;
       }
       setDone(true);
-      router.replace(nextPath());
+      // cliente vai ao catálogo; a equipe, ao painel (ou à página do ?next=)
+      router.replace(data.next === "/catalogo" ? "/catalogo" : nextPath());
       router.refresh();
     } catch {
       setError("Sem conexão com o servidor. Verifique a internet e tente de novo.");
@@ -83,9 +100,19 @@ export default function LoginPage() {
             <span className="ltab on" aria-current="page"><IconLock /> Painel</span>
           </nav>
 
+          {client && (
+            <div className="cad-signed" role="status">
+              <p>Você já entrou como <b>{client.name}</b>.</p>
+              <div>
+                <a href="/catalogo" className="cad-signed-go">Ver o catálogo</a>
+                <button type="button" className="cad-signed-out" onClick={logout}>Sair</button>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="login-form">
-            <h1>Acesse o painel</h1>
-            <p className="sub">Entre com seu CPF e senha para gerenciar fazendas e lotes.</p>
+            <h1>Acesse sua conta</h1>
+            <p className="sub">Entre com seu CPF e senha. A equipe vai para o painel e os compradores, para o catálogo.</p>
 
             <div className="lfld">
               <label htmlFor="cpf">CPF</label>
@@ -133,7 +160,8 @@ export default function LoginPage() {
             <button type="submit" className="submit" disabled={loading}>
               <span>{loading ? "Entrando…" : "Entrar"}</span>
             </button>
-            {done && <div className="ok">Acesso liberado. Abrindo o painel…</div>}
+            {done && <div className="ok">Acesso liberado. Abrindo…</div>}
+            <p className="cad-alt">Ainda não tem conta? <a href="/cadastro">Cadastre-se como cliente</a></p>
           </form>
         </div>
       </section>

@@ -1,5 +1,7 @@
-import { fail, json, readJson, requireAdmin, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
 import { setFarmCriador } from "../../../../../../lib/db";
+import { logEvent } from "../../../../../../lib/logs";
+import { STAFF } from "../../../../../../lib/roles";
 import { getUser } from "../../../../../../lib/users";
 
 export const runtime = "nodejs";
@@ -7,7 +9,7 @@ export const runtime = "nodejs";
 // Define o Criador dono da fazenda ({ criadorId }) ou remove ({ criadorId: null }). Só a equipe.
 // Os refugos da fazenda ainda sem dono passam a ser dele.
 export async function PUT(request, { params }) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
   const { id } = await params;
   const b = await readJson(request);
@@ -20,7 +22,14 @@ export async function PUT(request, { params }) {
       if (!u || u.role !== "CRIADOR" || !u.active) return fail("Criador não encontrado ou inativo.", 400);
       criador = { id: u._id.toString(), name: u.name };
     }
-    return json(await setFarmCriador(id, criador));
+    const result = await setFarmCriador(id, criador);
+    const farmName = result.farm.farmName;
+    await logEvent({
+      type: "farm.criador", request, user,
+      message: criador ? `${user.name} vinculou o Criador ${criador.name} à fazenda ${farmName}` : `${user.name} desvinculou o Criador da fazenda ${farmName}`,
+      meta: { farmId: id, farm: farmName, criadorId: criador?.id ?? null, criador: criador?.name ?? null, refugosLinked: result.linked },
+    });
+    return json(result);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

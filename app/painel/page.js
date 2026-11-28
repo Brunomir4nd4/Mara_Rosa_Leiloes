@@ -15,6 +15,8 @@ import Kpis from "./Kpis";
 import Assistant from "./Assistant";
 import RefugosBoard from "./RefugosBoard";
 import ChatBoard from "./ChatBoard";
+import SalesBoard from "./SalesBoard";
+import AuctionBar from "./AuctionBar";
 import { OPEN_CHAT_EVENT, notifyNew } from "./chatNotify";
 import { Toasts, useToasts } from "./Toasts";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
@@ -27,8 +29,9 @@ const SECTIONS = [
   { id: "pista", label: "Pista", title: "Pista", sub: "Durante o leilão: registre o resultado de cada lote. Os dados do desembarque já vêm preenchidos." },
   { id: "pickup", label: "Retirada", title: "Retirada", sub: "O comprador busca o gado arrematado. O saldo de cada lote vem do desembarque." },
   { id: "refugos", label: "Refugos", title: "Refugos", sub: "Animais com problema registrados no desembarque, com fotos e vídeos para o dono." },
+  { id: "vendas", label: "Vendas", title: "Relatório de vendas", sub: "Resultado dos leilões, vindo da Pista. Filtre por período, fazenda, comprador e raça; visualize ou exporte em PDF." },
   { id: "chat", label: "Chat", title: "Chat", sub: "Converse com a equipe: grupo Geral e conversas individuais, com fotos e vídeos." },
-  { id: "admin", label: "Admin", title: "Administração", sub: "Usuários do painel e suas funções, e os vídeos que aparecem no catálogo." },
+  { id: "admin", label: "Admin", title: "Administração", sub: "Usuários do painel e suas funções, vídeos do catálogo e (só TI) infraestrutura e logs." },
 ];
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -41,6 +44,7 @@ const NAV_ICONS = {
   pista: "M12 2a7 7 0 0 1 7 7c0 4-3 6-4 9H9c-1-3-4-5-4-9a7 7 0 0 1 7-7zm-3 18h6v2H9z",
   pickup: "M3 5h11v10H3zm11 4h4l3 3v3h-7zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 8l2 2 4-4",
   refugos: "M12 3 2 20h20zm0 6v5m0 3v.01",
+  vendas: "M3 13h4v8H3zm7-6h4v14h-4zm7-4h4v18h-4z",
   chat: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
   admin: "M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5zm0 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 };
@@ -59,6 +63,9 @@ export default function PainelPage() {
   const [me, setMe] = useState(null); // usuário logado e abas que a função dele vê
   const [refugos, setRefugos] = useState([]);
   const [criadores, setCriadores] = useState([]);
+  const [auctions, setAuctions] = useState([]); // leilões (em andamento e finalizados)
+  const [auctionId, setAuctionId] = useState(null); // leilão escolhido: Desembarque, Lotes, Pista e Retirada são dele
+  const [auctionLoading, setAuctionLoading] = useState(false);
   const [chatUnread, setChatUnread] = useState(0);
   const [chatOpen, setChatOpen] = useState(null); // { id } conversa a abrir (clique na notificação)
   const chatPrev = useRef(null);
@@ -153,14 +160,52 @@ export default function PainelPage() {
         setRefugos(await api("/api/refugos"));
         return;
       }
-      const [f, e, l, c, p, cr] = await Promise.all([api("/api/admin/farms"), api("/api/admin/entries"), api("/api/admin/lots"),
-        api("/api/admin/lots/capacity"), api("/api/admin/pickups"), api("/api/admin/criadores")]);
-      setFarms(f); setEntries(e); setLots(l); setCapacity(c); setPickups(p); setCriadores(cr);
+      const [f, cr, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/criadores"), api("/api/admin/auctions")]);
+      setFarms(f); setCriadores(cr); setAuctions(au.auctions);
+      // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
+      let saved = null;
+      try { saved = localStorage.getItem("painel:leilao"); } catch {}
+      const pick = au.auctions.some((a) => a.id === saved) ? saved : au.defaultId;
+      if (pick) await loadAuction(pick, u);
+      setAuctionId(pick);
     })()
       .catch((e) => setLoadError(e.message))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Dados do leilão escolhido (desembarque, lotes, quantidade de lotes e retiradas)
+  async function loadAuction(id, who = me) {
+    const q = `?auction=${id}`;
+    const [e, l, c, p] = await Promise.all([api(`/api/admin/entries${q}`), api(`/api/admin/lots${q}`), api(`/api/admin/lots/capacity${q}`),
+      who?.tabs.includes("pickup") ? api(`/api/admin/pickups${q}`) : []]);
+    setEntries(e); setLots(l); setCapacity(c); setPickups(p);
+  }
+  async function chooseAuction(id) {
+    if (id === auctionId) return;
+    if (active === "pista" && !confirmLeavePista()) return;
+    pistaDirty.current = false;
+    setAuctionLoading(true);
+    try {
+      await loadAuction(id);
+      setAuctionId(id);
+      try { localStorage.setItem("painel:leilao", id); } catch {}
+    } catch (e) {
+      push({ type: "error", title: "Não foi possível abrir o leilão", message: e.message });
+    } finally {
+      setAuctionLoading(false);
+    }
+  }
+  const reloadAuctions = () => api("/api/admin/auctions").then((au) => setAuctions(au.auctions)).catch(() => {});
+  async function saveAuction(id, data) {
+    const a = id
+      ? await api(`/api/admin/auctions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+      : await post("/api/admin/auctions", data);
+    await reloadAuctions();
+    if (!id) await chooseAuction(a.id);
+    return a;
+  }
+  const auction = auctions.find((a) => a.id === auctionId) ?? null;
 
   const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -171,7 +216,7 @@ export default function PainelPage() {
   }
 
   async function addEntry(data) {
-    const entry = await post("/api/admin/entries", data);
+    const entry = await post("/api/admin/entries", { ...data, auctionId });
     setEntries((l) => [...l, entry]);
     const what = `${entry.quantity} ${categoryLabel(categoryOf(entry.sexType, entry.ageMonths), entry.quantity).toLowerCase()} · ${entry.farm}`;
     push(entry.kind === "REFUGO"
@@ -185,7 +230,7 @@ export default function PainelPage() {
 
   async function linkLot(data) {
     try {
-      const lot = await post("/api/admin/lots", data);
+      const lot = await post("/api/admin/lots", { ...data, auctionId });
       setLots((l) => [...l, lot]);
       const s = summarize(entries.filter((e) => lot.entryIds.includes(e.id)));
       push({ title: `Lote ${pad(lot.lot)} vinculado`, message: `${lot.farm} · ${lotTitle(s)}` });
@@ -207,7 +252,7 @@ export default function PainelPage() {
 
   // delta > 0 adiciona lotes no final do quadro; delta < 0 remove lotes disponíveis do final
   async function resizeLots(delta) {
-    const c = await post("/api/admin/lots/capacity", delta > 0 ? { add: delta } : { remove: -delta });
+    const c = await post("/api/admin/lots/capacity", { ...(delta > 0 ? { add: delta } : { remove: -delta }), auctionId });
     setCapacity(c);
     const n = Math.abs(delta);
     push(delta > 0
@@ -223,6 +268,7 @@ export default function PainelPage() {
       setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
       const saldo = Math.max(0, (lot.heads ?? 0) - (lot.pickedUp ?? 0));
       push({ title: `Retirada do lote ${pad(lot.lot)} registrada`, message: `${pickup.quantity} cabeças · ${pickup.buyer}. ${saldo ? `Saldo: ${saldo}.` : "Lote concluído."}` });
+      return pickup; // o formulário envia o anexo da GTA (opcional) depois
     } catch (e) {
       push({ type: "error", title: "Não foi possível registrar a retirada", message: e.message });
       throw e;
@@ -250,7 +296,7 @@ export default function PainelPage() {
       });
       setLots((l) => l.map((x) => (x.id === updated.id ? updated : x)));
       // o comprador pode ter sido corrigido: atualiza o histórico de retiradas
-      if (updated.pickedUp) api("/api/admin/pickups").then(setPickups).catch(() => {});
+      if (updated.pickedUp && can("pickup")) api(`/api/admin/pickups?auction=${auctionId}`).then(setPickups).catch(() => {});
       const p = updated.pista;
       const detail = p.status === "ARREMATADO" ? `${brl(p.value)} · ${p.buyer}`
         : p.status === "DEFENDIDO" ? `Proposta de ${brl(p.proposal)} recusada pelo dono`
@@ -333,7 +379,7 @@ export default function PainelPage() {
     try {
       const { farm: updated, linked } = await api(`/api/admin/farms/${farm.id}/criador`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criadorId }) });
       setFarms((l) => l.map((x) => (x.id === updated.id ? updated : x)));
-      if (linked) api("/api/admin/entries").then(setEntries).catch(() => {});
+      if (linked && auctionId) api(`/api/admin/entries?auction=${auctionId}`).then(setEntries).catch(() => {});
       push(criadorId
         ? { title: "Criador definido", message: `${updated.farmName} agora é de ${updated.criadorName}.${linked ? ` Os refugos da fazenda passaram para ele.` : ""}` }
         : { type: "info", title: "Criador removido", message: `${updated.farmName} ficou sem criador. Nenhum criador vê os refugos dela agora.` });
@@ -369,9 +415,13 @@ export default function PainelPage() {
       </aside>
       <div className="main-col">
       {me && <TopBar me={me} section={section} onLogout={logout} onAvatar={changeAvatar} />}
-      <main className={`content${["lots", "pista", "pickup", "refugos", "chat", "admin"].includes(active) ? " wide" : ""}${active === "chat" ? " chat-tab" : ""}`} key={active}>
+      <main className={`content${["lots", "pista", "pickup", "refugos", "vendas", "chat", "admin"].includes(active) ? " wide" : ""}${active === "chat" ? " chat-tab" : ""}`} key={active}>
         <h1><span className="h1-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={NAV_ICONS[section.id]} /></svg></span><span className="h1-t">{section.title}</span></h1>
         <p className="dsub">{section.sub}</p>
+        {!loading && me && ["cattle", "lots", "pista", "pickup"].includes(active) && (
+          <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction}
+            canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active} />
+        )}
         {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} />}
         {loadError && (
           <div className="vbox" role="alert">
@@ -384,19 +434,20 @@ export default function PainelPage() {
         ) : (
           <>
             {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} />}
-            {active === "cattle" && <CattleForm records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} />}
+            {active === "cattle" && <CattleForm records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
             {active === "lots" && (
               <LotsBoard lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
-                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry}
+                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"}
                 goToDesembarque={() => setActive("cattle")} />
             )}
             {active === "pickup" && (
-              <RetiradaBoard lots={lots} entries={entries} pickups={pickups} onAdd={addPickup} onRemove={removePickup}
+              <RetiradaBoard lots={lots} entries={entries} pickups={pickups} onAdd={addPickup} onRemove={removePickup} onPickupChange={(p) => setPickups((l) => l.map((x) => (x.id === p.id ? p : x)))} locked={auction?.status === "FINALIZADO"}
                 goToPista={can("pista") ? () => setActive("pista") : undefined} />
             )}
             {active === "refugos" && can("refugos") && (
               <RefugosBoard me={me} refugos={refugos} onOwnerChange={(e) => setEntries((l) => l.map((x) => (x.id === e.id ? { ...x, ownerId: e.ownerId, ownerName: e.ownerName } : x)))} />
             )}
+            {active === "vendas" && can("vendas") && <SalesBoard api={api} />}
             {active === "chat" && can("chat") && (
               <ChatBoard me={me} api={api} push={push} onUnread={setChatUnread} openRequest={chatOpen} />
             )}
@@ -404,7 +455,7 @@ export default function PainelPage() {
               <AdminBoard me={me} lots={lots} entries={entries} api={api} push={push} onLotChange={updateLot} />
             )}
             {active === "pista" && can("pista") && (
-              <PistaBoard lots={lots} entries={entries} onSave={savePista} goToLotes={() => setActive("lots")}
+              <PistaBoard lots={lots} entries={entries} onSave={savePista} goToLotes={() => setActive("lots")} auctionId={auctionId} locked={auction?.status === "FINALIZADO"}
                 onDirtyChange={(d) => { pistaDirty.current = d; }} />
             )}
           </>

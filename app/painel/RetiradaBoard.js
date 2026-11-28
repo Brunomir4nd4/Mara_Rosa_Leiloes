@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { label, lotTitle, summarize } from "../../lib/catalog";
 import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
-import { maskPlate, transportErrors } from "../../lib/transport";
+import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
+import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
@@ -15,15 +16,16 @@ const FILTERS = [
   { id: "DONE", label: "Concluídos" },
   { id: "ALL", label: "Todos" },
 ];
-const EMPTY = { pickedAt: "", dateEdited: false, quantity: "", driver: "", truckModel: "", plate: "", notes: "" };
+const EMPTY = { pickedAt: "", dateEdited: false, quantity: "", driver: "", truckModel: "", plate: "", gta: "", notes: "" };
 
 function FieldError({ id, message }) {
   return message ? <p className="ferr" id={id} role="alert">{message}</p> : null;
 }
 
 /* ---------- Formulário de retirada de um lote ---------- */
-function PickupForm({ row, lastTruck, onAdd }) {
+function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   const [form, setForm] = useState(() => ({ ...EMPTY, pickedAt: toLocalInput() }));
+  const [gtaFile, setGtaFile] = useState(null); // anexo da GTA (opcional), enviado depois de registrar
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
@@ -43,6 +45,7 @@ function PickupForm({ row, lastTruck, onAdd }) {
       : !Number.isInteger(n) || n < 1 ? "Use um número inteiro maior que zero."
       : n > saldo ? `O saldo deste lote é de ${saldo} ${saldo === 1 ? "cabeça" : "cabeças"}.` : "",
     ...transportErrors(form),
+    gta: gtaError(form.gta),
     notes: form.notes.length > 300 ? "Máximo de 300 caracteres." : "",
   }).filter(([, v]) => v));
   const show = (k) => (submitted || touched[k]) && errors[k];
@@ -53,16 +56,29 @@ function PickupForm({ row, lastTruck, onAdd }) {
   async function submit(e) {
     e.preventDefault();
     setSubmitted(true);
-    const order = ["pickedAt", "quantity", "driver", "truckModel", "plate", "notes"];
+    const order = ["pickedAt", "quantity", "driver", "truckModel", "plate", "gta", "notes"];
     const first = order.find((k) => errors[k]);
     if (first) { document.getElementById(`rt-${first}`)?.focus(); return; }
     setSaving(true);
     try {
       const pickedAt = (form.dateEdited ? new Date(form.pickedAt) : new Date()).toISOString();
-      await onAdd({ lotId: row.lot.id, quantity: n, pickedAt, driver: form.driver, truckModel: form.truckModel, plate: form.plate, notes: form.notes });
+      onGtaWarn("");
+      const pickup = await onAdd({ lotId: row.lot.id, quantity: n, pickedAt, driver: form.driver, truckModel: form.truckModel, plate: form.plate, gta: form.gta, notes: form.notes });
+      // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
+      const pendingGta = gtaFile;
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
+      setGtaFile(null);
       setTouched({});
       setSubmitted(false);
+      // anexo da GTA (opcional): se falhar, a retirada continua registrada e o anexo pode ir pelo histórico.
+      // O aviso fica no quadro (este formulário é recriado quando o saldo do lote muda).
+      if (pendingGta && pickup?.id) {
+        try {
+          onPickupChange?.(await uploadGta("pickups", pickup.id, pendingGta));
+        } catch (err) {
+          onGtaWarn(`Retirada registrada, mas o anexo da GTA (${pendingGta.name}) não foi enviado: ${err.message} Envie de novo pelo botão “Anexar” em “Retiradas deste lote”.`);
+        }
+      }
     } catch (err) {
       setServerError(err.message);
     } finally {
@@ -129,6 +145,11 @@ function PickupForm({ row, lastTruck, onAdd }) {
             <FieldError id="rt-plate-err" message={show("plate")} />
           </div>
         </div>
+        {/* GTA da viagem: número obrigatório + anexo opcional (não é preenchida pelo "Usar o último") */}
+        <div className="gta-row">
+          <GtaNumberField id="rt-gta" value={form.gta} onChange={(v) => set("gta", v)} onBlur={() => touch("gta")} error={show("gta")} />
+          <GtaFilePicker id="rt-gta-file" file={gtaFile} onChange={setGtaFile} />
+        </div>
       </div>
 
       <div className={fieldClass("notes")}>
@@ -144,14 +165,15 @@ function PickupForm({ row, lastTruck, onAdd }) {
           <div><strong>Não foi possível registrar</strong><p>{serverError}</p></div>
         </div>
       )}
-      <button type="submit" className="rt-submit" disabled={saving}>{saving ? "Registrando…" : "Registrar retirada"}</button>
+      <button type="submit" className="rt-submit" disabled={saving}>{saving ? (gtaFile ? "Registrando e enviando a GTA…" : "Registrando…") : "Registrar retirada"}</button>
     </form>
   );
 }
 
 /* ---------- Tela de retirada ---------- */
-export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove, goToPista }) {
+export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove, onPickupChange, goToPista, locked = false }) {
   const [filter, setFilter] = useState("OPEN");
+  const [gtaWarn, setGtaWarn] = useState(""); // retirada salva, mas o anexo da GTA falhou
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
 
@@ -273,8 +295,18 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
                 </dl>
                 <p className="rt-origin">{lotTitle(current.s)} · {current.s.breeds.map(label).join(" / ")} · {current.lot.farm}</p>
               </div>
+              {gtaWarn && (
+                <div className="vbox gta-warn" role="alert">
+                  <span className="vbox-ico" aria-hidden="true">!</span>
+                  <div><strong>Anexo da GTA não enviado</strong><p>{gtaWarn}</p></div>
+                  <button type="button" className="gta-x" onClick={() => setGtaWarn("")} aria-label="Fechar aviso"><Icon name="x" size={14} /></button>
+                </div>
+              )}
               {current.saldo > 0 ? (
-                <PickupForm key={`${current.lot.id}-${current.picked}`} row={current} lastTruck={lastTruck} onAdd={onAdd} />
+                locked
+                  ? <p className="lb-locked">Leilão finalizado: retiradas só para consulta.</p>
+                  : <PickupForm key={`${current.lot.id}-${current.picked}`} row={current} lastTruck={lastTruck} onAdd={onAdd}
+                    onPickupChange={onPickupChange} onGtaWarn={setGtaWarn} />
               ) : (
                 <div className="rt-done">Todo o gado deste lote já foi retirado.</div>
               )}
@@ -286,7 +318,8 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
                       <li key={p.id}>
                         <span><b>{p.quantity} cab.</b> · {formatDateTime(p.pickedAt)}</span>
                         <span className="rt-truck"><span className="plate-tag">{p.plate}</span> {p.driver}</span>
-                        <button type="button" className="linkbtn" onClick={() => remove(p)}>Desfazer</button>
+                        <GtaBadge record={p} kind="pickups" editable={!locked} onChange={onPickupChange} />
+                        {!locked && <button type="button" className="linkbtn" onClick={() => remove(p)}>Desfazer</button>}
                       </li>
                     ))}
                   </ul>
@@ -304,7 +337,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
         ) : (
           <div className="tbl">
             <table>
-              <thead><tr><th>Data e hora</th><th>Lote</th><th>Comprador</th><th>Cabeças</th><th>Motorista</th><th>Caminhão</th><th>Observações</th></tr></thead>
+              <thead><tr><th>Data e hora</th><th>Lote</th><th>Comprador</th><th>Cabeças</th><th>Motorista</th><th>Caminhão</th><th>GTA</th><th>Observações</th></tr></thead>
               <tbody>
                 {pickups.map((p) => (
                   <tr key={p.id}>
@@ -314,6 +347,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
                     <td>{p.quantity}</td>
                     <td>{p.driver}</td>
                     <td className="nowrap"><span className="plate-tag">{p.plate}</span> {p.truckModel}</td>
+                    <td className="nowrap"><GtaBadge record={p} kind="pickups" /></td>
                     <td>{p.notes || "—"}</td>
                   </tr>
                 ))}

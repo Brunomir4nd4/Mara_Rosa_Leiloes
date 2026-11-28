@@ -1,5 +1,6 @@
 import { fail, json, readJson, requireUser, serverError, text } from "../../../../lib/api";
 import { OFFICE, canManageRole } from "../../../../lib/roles";
+import { logEvent } from "../../../../lib/logs";
 import { createUser, listUsers } from "../../../../lib/users";
 import { cpfError, nameError, passwordError, roleError } from "./validate";
 
@@ -36,7 +37,9 @@ export async function POST(request) {
   if (!canManageRole(user.role, role)) return fail("Só a TI pode criar usuários de TI.", 403);
 
   try {
-    return json(await createUser({ name, cpf, role, password }), 201);
+    const created = await createUser({ name, cpf, role, password });
+    await logEvent({ type: "user.create", request, user, message: `${user.name} criou o usuário ${name} (${role})`, meta: { targetId: created.id, target: name, role } });
+    return json(created, 201);
   } catch (e) {
     if (e.status) return json({ error: e.message, fields: e.status === 409 ? { cpf: e.message } : {} }, e.status);
     return serverError(e);

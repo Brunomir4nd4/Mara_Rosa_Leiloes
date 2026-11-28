@@ -1,14 +1,25 @@
-import { listEntries, listPublicLots } from "../../lib/db";
+import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLots } from "../../lib/db";
 import { toPublicLot } from "../../lib/catalog";
+import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
+import { getSessionUser } from "../../lib/auth";
+import { SESSION_COOKIE } from "../../lib/session";
 
 // Catálogo público: lotes do quadro + dados do desembarque vinculados (lidos a cada acesso)
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mara Rosa Leilão – Catálogo de lotes" };
 
-export default async function CatalogPage() {
+// ?leilao=<id> escolhe o leilão (cada leilão tem seus lotes 1, 2, 3…). Sem: o leilão em andamento mais próximo.
+export default async function CatalogPage({ searchParams }) {
   try {
-    const [entries, publicLots] = await Promise.all([listEntries(), listPublicLots()]);
+    // quem está vendo (cliente logado, equipe ou visitante): muda os botões do topo
+    const who = await getSessionUser((await cookies()).get(SESSION_COOKIE)?.value).catch(() => null);
+    const viewer = who ? { name: who.system ? "Conta do sistema" : who.name, client: who.role === "CLIENTE" } : null;
+    const auctions = await listPublicAuctions();
+    const asked = String((await searchParams)?.leilao ?? "");
+    const def = (await defaultAuctionId())?.toString();
+    const current = auctions.find((a) => a.id === asked) ?? auctions.find((a) => a.id === def) ?? auctions[0] ?? null;
+    const [entries, publicLots] = await Promise.all([listEntries(current?.id), current ? listPublicLots(current.id) : []]);
     // refugos (animais com problema) não aparecem para o público
     const entriesById = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
     const lots = publicLots
@@ -16,7 +27,7 @@ export default async function CatalogPage() {
       // sem campos internos de refugo no que vai para o navegador do cliente
       .map(({ refugo, reasons, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) }))
       .filter((l) => l.quantity > 0);
-    return <Catalog lots={lots} />;
+    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} />;
   } catch (e) {
     // banco fora do ar: mostra um aviso amigável em vez de erro 500
     console.error("Catálogo indisponível:", e.message);

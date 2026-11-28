@@ -6,6 +6,8 @@ import { isValidCpf, formatCpf } from "../../lib/cpf";
 import { ROLES, ROLE_INFO, canManageRole } from "../../lib/roles";
 import { lotTitle, resolutionLabel, summarize } from "../../lib/catalog";
 import Icon from "../_ui/Icon";
+import InfraPanel from "./InfraPanel";
+import AccessPanel from "./AccessPanel";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmtSize = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 / 1024).toFixed(1)} MB`);
@@ -27,6 +29,7 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
   const tabs = [
     { id: "users", label: "Usuários" },
     { id: "videos", label: "Vídeos do catálogo" },
+    ...(me.role === "TI" ? [{ id: "infra", label: "Infra e logs" }, { id: "access", label: "Cadastros e acessos" }] : []), // só TI
   ];
   const idx = tabs.findIndex((t) => t.id === tab);
   return (
@@ -39,9 +42,10 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
           </button>
         ))}
       </div>
-      {tab === "users"
-        ? <UsersPanel me={me} api={api} push={push} />
-        : <VideosPanel lots={lots} entries={entries} api={api} push={push} onLotChange={onLotChange} />}
+      {tab === "users" && <UsersPanel me={me} api={api} push={push} />}
+      {tab === "videos" && <VideosPanel lots={lots} entries={entries} api={api} push={push} onLotChange={onLotChange} />}
+      {tab === "infra" && me.role === "TI" && <InfraPanel api={api} push={push} />}
+      {tab === "access" && me.role === "TI" && <AccessPanel api={api} push={push} />}
     </div>
   );
 }

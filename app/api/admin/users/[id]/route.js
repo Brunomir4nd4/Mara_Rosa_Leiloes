@@ -1,11 +1,32 @@
 import { fail, json, readJson, requireUser, serverError, text } from "../../../../../lib/api";
 import { destroyUserSessions } from "../../../../../lib/auth";
+import { logEvent } from "../../../../../lib/logs";
 import { OFFICE, canManageRole } from "../../../../../lib/roles";
 import { SESSION_COOKIE } from "../../../../../lib/session";
 import { countActiveTI, getUser, restoreUser, updateUser } from "../../../../../lib/users";
 import { nameError, passwordError, roleError } from "../validate";
 
 export const runtime = "nodejs";
+
+// Log da alteração: só nomes de campos (função e situação com de→para); senha vira um registro à parte, sem valor
+async function logUserChanges(request, actor, before, changes) {
+  const target = { targetId: before._id.toString(), target: before.name };
+  const changed = {};
+  if (changes.name !== undefined && changes.name !== before.name) changed.name = true;
+  if (changes.role !== undefined && changes.role !== before.role) changed.role = { from: before.role, to: changes.role };
+  const fields = Object.keys(changed);
+  if (fields.length) {
+    await logEvent({ type: "user.update", request, user: actor, message: `${actor.name} alterou ${fields.join(", ")} de ${before.name}`, meta: { ...target, fields, ...(changed.role && { role: changed.role }) } });
+  }
+  if (changes.active !== undefined && changes.active !== before.active) {
+    const type = changes.active ? "user.activate" : "user.deactivate";
+    await logEvent({ type, level: changes.active ? "info" : "warn", request, user: actor, message: `${actor.name} ${changes.active ? "reativou" : "desativou"} ${before.name}`, meta: { ...target, active: { from: before.active, to: changes.active } } });
+  }
+  if (changes.password) {
+    const self = actor.id === target.targetId;
+    await logEvent({ type: "user.password_change", level: self ? "info" : "warn", request, user: actor, message: self ? `${actor.name} trocou a própria senha` : `${actor.name} trocou a senha de ${before.name}`, meta: { ...target, self } });
+  }
+}
 
 // Altera nome, função, situação (ativo/inativo) ou senha de um usuário
 export async function PATCH(request, { params }) {
@@ -44,6 +65,8 @@ export async function PATCH(request, { params }) {
     if (!target) return fail("Usuário não encontrado.", 404);
     const self = actor.id === target._id.toString();
 
+    // clientes do site são administrados em Admin › Cadastros e acessos (só TI)
+    if (target.role === "CLIENTE") return fail("Clientes do site são administrados em Admin › Cadastros e acessos.", 403);
     // Administrativo não mexe em TI nem promove alguém a TI
     if (!canManageRole(actor.role, target.role) || (changes.role && !canManageRole(actor.role, changes.role))) {
       return fail("Só a TI pode alterar usuários de TI.", 403);
@@ -66,6 +89,7 @@ export async function PATCH(request, { params }) {
     // Trocou a própria senha: derruba as outras sessões e mantém só esta.
     if (changes.active === false || (changes.password && !self)) await destroyUserSessions(target.cpf);
     else if (changes.password && self) await destroyUserSessions(target.cpf, request.cookies.get(SESSION_COOKIE)?.value);
+    await logUserChanges(request, actor, before, changes);
     return json(user);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

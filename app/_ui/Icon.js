@@ -8,10 +8,14 @@ const PATHS = {
   arrowRight: "M5 12h14M13 6l6 6-6 6",
   arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   chevLeft: "M15 5l-7 7 7 7",
+  db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  server: "M3 4h18v6H3zm0 10h18v6H3zM7 7h.01M7 17h.01",
   chevRight: "M9 5l7 7-7 7",
   play: "M8 5.5v13l11-6.5z",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z",
   camera: "M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  file: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6",
+  clip: "M20 11.5 12.6 19a5 5 0 0 1-7.1-7.1L13 4.4a3.3 3.3 0 0 1 4.7 4.7l-7.5 7.4a1.7 1.7 0 0 1-2.4-2.4l6.9-6.8",
 };
 const FILLED = new Set(["play", "spark"]);
 

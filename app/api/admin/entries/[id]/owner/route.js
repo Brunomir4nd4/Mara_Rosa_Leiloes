@@ -1,5 +1,7 @@
-import { fail, json, readJson, requireAdmin, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
 import { setEntryOwner } from "../../../../../../lib/db";
+import { logEvent } from "../../../../../../lib/logs";
+import { STAFF } from "../../../../../../lib/roles";
 import { getUser } from "../../../../../../lib/users";
 
 export const runtime = "nodejs";
@@ -8,7 +10,7 @@ export const runtime = "nodejs";
 // O dono padrão vem do cadastro da fazenda; aqui a equipe corrige um refugo específico.
 // Só vale para registros do tipo REFUGO (os outros não têm dono).
 export async function PUT(request, { params }) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
   const { id } = await params;
   const b = await readJson(request);
@@ -21,7 +23,13 @@ export async function PUT(request, { params }) {
       if (!u || u.role !== "CRIADOR" || !u.active) return fail("Criador não encontrado ou inativo.", 400);
       owner = { id: u._id.toString(), name: u.name };
     }
-    return json(await setEntryOwner(id, owner));
+    const entry = await setEntryOwner(id, owner);
+    await logEvent({
+      type: "refugo.owner", request, user,
+      message: owner ? `${user.name} passou um refugo da fazenda ${entry.farm} para ${owner.name}` : `${user.name} desvinculou o Criador de um refugo da fazenda ${entry.farm}`,
+      meta: { entryId: id, farm: entry.farm, quantity: entry.quantity, ownerId: owner?.id ?? null, owner: owner?.name ?? null },
+    });
+    return json(entry);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

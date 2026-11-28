@@ -1,5 +1,6 @@
 import { fail, json, readJson, requireUser, serverError } from "../../../../../lib/api";
 import { canAccess, isGroupId, updateGroup } from "../../../../../lib/chat";
+import { logEvent } from "../../../../../lib/logs";
 import { canManageGroups, sender } from "../../access";
 import { activeNames, cleanName, idList } from "../shared";
 
@@ -22,6 +23,12 @@ export async function PATCH(request, { params }) {
       remove: Array.isArray(b?.remove) ? b.remove.filter((x) => typeof x === "string") : [],
     };
     await updateGroup(chatId, changes, sender(user), names);
+    // só o que mudou na estrutura do grupo (nunca conteúdo de mensagens)
+    await logEvent({
+      type: "chat.group_update", request, user,
+      message: `${user.name} editou um grupo do chat`,
+      meta: { chatId, newName: changes.name ?? null, added: changes.add.length, removed: changes.remove.length },
+    });
     return json({ ok: true });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

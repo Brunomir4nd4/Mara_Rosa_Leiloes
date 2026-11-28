@@ -5,6 +5,7 @@ import { REFUGO_SHORT, ageLabel, categoryOf, isRefugo, label, lotTitle, summariz
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import MediaGallery from "./MediaGallery";
+import { GtaBadge } from "./GtaAttach";
 import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
 
@@ -212,7 +213,7 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
 }
 
 /* ---------- Lote vinculado (com dados do desembarque e anexos) ---------- */
-function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
+function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked }) {
   const s = summarize(entries);
   const refugo = lotIsRefugo(record);
   return (
@@ -230,6 +231,7 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
           <li key={e.id} className={isRefugo(e) ? "refugo" : ""}>
             <span className="ld-line">{entryLine(e)}</span>
             <span className="ld-date">Desembarque em {formatDateTime(e.arrivedAt ?? e.createdAt)}</span>
+            {(e.gta?.number || e.gta?.file) && <span className="ld-gta"><GtaBadge record={e} kind="entries" compact /></span>}
             {isRefugo(e) && (
               <>
                 <span className="ld-ref">{label(e.reason)}</span>
@@ -237,12 +239,12 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
               </>
             )}
             {(isRefugo(e) || e.media?.length > 0) && (
-              <MediaGallery entry={e} onChange={onEntryChange} editable compact />
+              <MediaGallery entry={e} onChange={onEntryChange} editable={!locked} compact />
             )}
           </li>
         ))}
       </ul>
-      <button type="button" className="danger" onClick={onAskUnlink}>Desvincular lote</button>
+      {!locked && <button type="button" className="danger" onClick={onAskUnlink}>Desvincular lote</button>}
     </div>
   );
 }
@@ -371,7 +373,7 @@ function CapacityDialog({ open, onClose, total, max, trailingFree, onChange }) {
 }
 
 /* ---------- Tela de lotes ---------- */
-export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque }) {
+export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque, locked = false }) {
   const [selected, setSelected] = useState(null);
   const [status, setStatus] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -486,9 +488,11 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
               <h2 id="board-title">Quadro de lotes</h2>
               <p>{total} lotes · {linkedCount} vinculados · {freeCount} disponíveis</p>
             </div>
-            <button type="button" className="btn-add" onClick={() => setCapOpen(true)}>
-              <span aria-hidden="true"><PlusIcon /></span> Adicionar lotes
-            </button>
+            {!locked && (
+              <button type="button" className="btn-add" onClick={() => setCapOpen(true)}>
+                <span aria-hidden="true"><PlusIcon /></span> Adicionar lotes
+              </button>
+            )}
           </header>
 
           <div className="board-tools">
@@ -559,7 +563,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
                   </li>
                 );
               })}
-              {(status === "ALL" || status === "FREE") && !query && total < max && (
+              {!locked && (status === "ALL" || status === "FREE") && !query && total < max && (
                 <li style={{ "--i": Math.min(shown.length, 30) }}>
                   <button type="button" className="lt-addtile" onClick={() => setCapOpen(true)}>
                     <span aria-hidden="true"><PlusIcon /></span>
@@ -586,7 +590,9 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
                 <button type="button" className="dh-close" onClick={() => setSelected(null)} aria-label="Fechar detalhe"><Icon name="x" /></button>
               </header>
               {selRec ? (
-                <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} />
+                <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} locked={locked} />
+              ) : locked ? (
+                <p className="lb-locked">Leilão finalizado: este lote ficou sem vínculo e não pode mais ser usado.</p>
               ) : (
                 <LinkForm key={selected} lot={selected} farms={farms} available={available}
                   onLink={onLink} goToDesembarque={goToDesembarque} />

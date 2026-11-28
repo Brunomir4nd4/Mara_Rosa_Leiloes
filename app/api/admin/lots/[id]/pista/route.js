@@ -1,13 +1,14 @@
 import { setLotPista } from "../../../../../../lib/db";
 import { normalizePista, validatePista } from "../../../../../../lib/pista";
-import { fail, json, readJson, requireAdmin, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { logEvent } from "../../../../../../lib/logs";
 import { OFFICE } from "../../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
 // Resultado do lote na pista: situação, valor, comprador, prazo, proposta e valor pretendido
 export async function PUT(request, { params }) {
-  const denied = await requireAdmin(request, OFFICE);
+  const { user, denied } = await requireUser(request, OFFICE);
   if (denied) return denied;
 
   const { id } = await params;
@@ -32,7 +33,15 @@ export async function PUT(request, { params }) {
   if (first) return fail(first, 400);
 
   try {
-    return json(await setLotPista(id, normalizePista(data)));
+    const lot = await setLotPista(id, normalizePista(data));
+    // valores da pista são só do escritório, mas o log é visto só pelo TI
+    const p = lot.pista ?? {};
+    await logEvent({
+      type: "pista.result", request, user,
+      message: `${user.name} registrou o lote ${lot.lot} como ${p.status ?? "—"}`,
+      meta: { lotId: id, lot: lot.lot, farm: lot.farm, status: p.status ?? null, valueCents: p.value ?? null, buyer: p.buyer || null },
+    });
+    return json(lot);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

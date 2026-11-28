@@ -2,7 +2,9 @@ import { addFarm, listFarms } from "../../../../lib/db";
 import { isValidCpf, formatCpf } from "../../../../lib/cpf";
 import { isValidCnpj, maskCnpj } from "../../../../lib/cnpj";
 import { isValidPhone, maskPhone } from "../../../../lib/phone";
-import { fail, json, readJson, requireAdmin, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../lib/api";
+import { logEvent } from "../../../../lib/logs";
+import { STAFF } from "../../../../lib/roles";
 import { getUser } from "../../../../lib/users";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
 
   const b = await readJson(request);
@@ -61,7 +63,9 @@ export async function POST(request) {
   }
 
   try {
-    return json(await addFarm(data), 201);
+    const farm = await addFarm(data);
+    await logEvent({ type: "farm.create", request, user, message: `${user.name} cadastrou a fazenda ${data.farmName}`, meta: { farmId: farm.id, farm: data.farmName, criador: data.criadorName } });
+    return json(farm, 201);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

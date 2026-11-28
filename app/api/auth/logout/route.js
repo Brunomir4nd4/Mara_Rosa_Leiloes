@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "../../../../lib/session";
-import { destroySession, isValidSessionToken } from "../../../../lib/auth";
+import { destroySession, getRequestUser, isValidSessionToken } from "../../../../lib/auth";
+import { logEvent } from "../../../../lib/logs";
 
 export const runtime = "nodejs";
 
 // Sair: apaga a sessão no banco (o cookie deixa de valer mesmo se tiver sido copiado) e limpa o cookie
 export async function POST(request) {
   try {
+    // quem está saindo (lido antes de apagar a sessão) — só para o log
+    const user = await getRequestUser(request).catch(() => null);
     await destroySession(request.cookies.get(SESSION_COOKIE)?.value);
+    if (user) await logEvent({ type: "auth.logout", request, user, message: `${user.system ? "Conta do sistema" : user.name} saiu do painel` });
   } catch (e) {
     console.error("Falha ao encerrar a sessão:", e.message);
   }
