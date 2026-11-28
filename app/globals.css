@@ -3976,3 +3976,6 @@ html.as-full,html.as-full body{overflow:hidden}
 .rt-hist-lot .gta-badge{margin-top:6px;gap:10px}
 /* catálogo: selo "Em andamento / Realizado" sem fundo cinza */
 .cat .ca-chip em:not(#_){background:none;padding:0;border:0}
+/* Retirada: formulário e "Retiradas deste lote" formam um bloco só (sem sombra de cartão no formulário) */
+.dash form.rt-form:not(#_){box-shadow:none;border:0;background:none}
+.dash .rt-detail .rt-hist-lot:not(#_){margin:4px 0 0;padding-top:16px;border-top:1px solid var(--ln1)}
