@@ -80,9 +80,9 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
         <span className="ring-kicker">Lote na pista</span>
         <div className="ring-no" id="ring-title"><small>Lote</small>{pad(lot.lot)}</div>
         <div className="ring-nav">
-          <button type="button" onClick={() => onNavigate(-1)} disabled={index === 0} aria-label="Lote anterior">‹</button>
+          <button type="button" onClick={() => onNavigate(-1)} disabled={index === 0} aria-label="Lote anterior"><Icon name="chevLeft" size={18} /></button>
           <LotPicker rows={rows} currentId={lot.id} onPick={onPick} />
-          <button type="button" onClick={() => onNavigate(1)} disabled={index === rows.length - 1} aria-label="Próximo lote">›</button>
+          <button type="button" onClick={() => onNavigate(1)} disabled={index === rows.length - 1} aria-label="Próximo lote"><Icon name="chevRight" size={18} /></button>
         </div>
         <h3>{lotTitle(summary)}{lot.kind === "REFUGO" && <span className="rf-tag">Refugo</span>}</h3>
         <dl className="ring-data">

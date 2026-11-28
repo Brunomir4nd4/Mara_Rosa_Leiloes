@@ -3407,3 +3407,4 @@ html.as-full,html.as-full body{overflow:hidden}
 /* seletor aberto sempre por cima do que vem depois (ex.: botão "Registrar refugo" abaixo do quadro do refugo) */
 .refugo-box:has(.sel.open),.dash .content form>:has(.sel.open),.dash .content .grid>:has(.sel.open){position:relative;z-index:40}
 .dash .content form>button{position:relative;z-index:1}
+.dash .pista .ring-nav>button:not(#_){padding:0}
