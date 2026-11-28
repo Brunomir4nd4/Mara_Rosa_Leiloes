@@ -3404,3 +3404,6 @@ html.chat-full,html.chat-full body{overflow:hidden;overscroll-behavior:none}
  .as-panel>header,.as-panel .as-head{padding-top:calc(12px + env(safe-area-inset-top,0px))}
 }
 html.as-full,html.as-full body{overflow:hidden}
+/* seletor aberto sempre por cima do que vem depois (ex.: botão "Registrar refugo" abaixo do quadro do refugo) */
+.refugo-box:has(.sel.open),.dash .content form>:has(.sel.open),.dash .content .grid>:has(.sel.open){position:relative;z-index:40}
+.dash .content form>button{position:relative;z-index:1}
