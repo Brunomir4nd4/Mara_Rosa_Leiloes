@@ -22,7 +22,7 @@ export function auctionInput(b, partial = false) {
     data.totalLots = n;
   }
   if (partial && b?.status !== undefined) {
-    if (!["ANDAMENTO", "FINALIZADO"].includes(b.status)) return { error: "Situação inválida." };
+    if (b.status !== "FINALIZADO") return { error: "Um leilão só pode ser finalizado (não dá para reabrir)." };
     data.status = b.status;
   }
   return { data };

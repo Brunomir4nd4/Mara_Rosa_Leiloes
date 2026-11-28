@@ -39,7 +39,7 @@ export async function POST(request) {
     await logEvent({
       type: "lot.capacity", request, user,
       message: `${user.name} ${delta > 0 ? `adicionou ${delta}` : `removeu ${-delta}`} lote(s): agora são ${total}`,
-      meta: { from: total - delta, to: total, delta },
+      meta: { auctionId: typeof b?.auctionId === "string" ? b.auctionId : auctionParam(request), from: total - delta, to: total, delta },
     });
     return json({ total, max: MAX_LOTS });
   } catch (e) {

@@ -2,11 +2,11 @@ import { fail, json, readJson, requireUser, serverError } from "../../../../../l
 import { destroyUserSessions } from "../../../../../lib/auth";
 import { logEvent } from "../../../../../lib/logs";
 import { CLIENT_ROLE, TI_ONLY } from "../../../../../lib/roles";
-import { getUser, setClientActive } from "../../../../../lib/users";
+import { deleteClient, getUser, setClientActive } from "../../../../../lib/users";
 
 export const runtime = "nodejs";
 
-const ACTIONS = ["deactivate", "activate", "end_sessions"];
+const ACTIONS = ["deactivate", "activate", "end_sessions", "delete"];
 
 // Ações do TI sobre um cliente: desativar (também encerra as sessões), reativar e encerrar sessões.
 // Só vale para clientes; a equipe continua sendo gerida em Admin → Usuários.
@@ -22,6 +22,15 @@ export async function POST(request, { params }) {
     const target = await getUser(id);
     if (!target || target.role !== CLIENT_ROLE) return fail("Cliente não encontrado.", 404);
     const meta = { targetId: target._id.toString(), target: target.name, role: CLIENT_ROLE };
+
+    // excluir: libera o CPF (ex.: alguém cadastrou o CPF de outra pessoa). Encerra as sessões antes.
+    if (action === "delete") {
+      await destroyUserSessions(target.cpf);
+      const removed = await deleteClient(id);
+      if (!removed) return fail("Cliente não encontrado.", 404);
+      await logEvent({ type: "user.delete", level: "warn", request, user: actor, message: `${actor.name} excluiu o cliente ${target.name}`, meta });
+      return json({ ok: true, id: meta.targetId, deleted: true });
+    }
 
     if (action === "end_sessions") {
       await destroyUserSessions(target.cpf);

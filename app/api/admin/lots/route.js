@@ -38,7 +38,7 @@ export async function POST(request) {
     await logEvent({
       type: "lot.link", request, user,
       message: `${user.name} vinculou o lote ${linked.lot} à fazenda ${farm}`,
-      meta: { lotId: linked.id, lot: linked.lot, farm, kind: linked.kind, heads: linked.heads, entries: entryIds.length },
+      meta: { auctionId: linked.auctionId, lotId: linked.id, lot: linked.lot, farm, kind: linked.kind, heads: linked.heads, entries: entryIds.length },
     });
     return json(linked, 201);
   } catch (e) {

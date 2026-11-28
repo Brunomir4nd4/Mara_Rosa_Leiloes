@@ -22,7 +22,7 @@ export async function POST(request, { params }) {
         message: r.swapped
           ? `${user.name} trocou os lotes ${r.swapped.from} e ${r.swapped.to} de lugar`
           : `${user.name} mudou o lote ${r.from} para o número ${to}`,
-        meta: { lotId: a.id, from: r.from ?? r.swapped?.from ?? null, to, swapped: Boolean(r.swapped) },
+        meta: { auctionId: a.auctionId, lotId: a.id, from: r.from ?? r.swapped?.from ?? null, to, swapped: Boolean(r.swapped) },
       });
     }
     return json({ lots: r.moved.map((l) => lotForRole(l, user.role)), swapped: r.swapped });

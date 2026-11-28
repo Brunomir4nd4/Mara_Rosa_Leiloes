@@ -197,6 +197,21 @@ export default async function RelatorioPage({ searchParams }) {
           </div>
         </section>
 
+        {/* leilão finalizado: fazendas com o cadastro de quando o leilão foi finalizado (edições depois não mudam) */}
+        {auction.status === "FINALIZADO" && auction.farmsSnapshot?.length > 0 && (
+          <section className="rp-sec">
+            <h3>Fazendas vendedoras · cadastro na finalização</h3>
+            <table className="rp-table small">
+              <thead><tr><th>Fazenda</th><th>Titular</th><th>Telefone</th><th>CNPJ</th><th>Criador</th></tr></thead>
+              <tbody>
+                {auction.farmsSnapshot.map((fz) => (
+                  <tr key={fz.farmName}><td>{fz.farmName}{fz.tradeName ? ` (${fz.tradeName})` : ""}</td><td>{fz.ownerName ?? "—"}</td><td>{fz.phone || "—"}</td><td>{fz.cnpj || "—"}</td><td>{fz.criadorName || "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
         <footer className="rp-foot">
           <span>Mara Rosa Leilões · Relatório de pista</span>
           <span>Valores em reais (R$) · Gerado em {issued}</span>

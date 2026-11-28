@@ -74,6 +74,9 @@ export default function AccessPanel({ api, push }) {
     const ask = {
       deactivate: `Desativar ${c.name}? A pessoa sai do site na hora e não consegue mais entrar até ser reativada.`,
       end_sessions: `Encerrar as sessões de ${c.name}? A pessoa precisa entrar de novo com CPF e senha.`,
+      delete: `Excluir o cadastro de ${c.name}?
+
+O CPF fica livre de novo (para o dono verdadeiro se cadastrar ou para a equipe criar um usuário). Isso não pode ser desfeito.`,
     }[action];
     if (ask && !window.confirm(ask)) return;
     setBusy((b) => ({ ...b, [c.id]: action }));
@@ -83,13 +86,14 @@ export default function AccessPanel({ api, push }) {
       });
       setData((d) => d && ({
         ...d,
-        clients: d.clients.map((x) => (x.id === c.id ? { ...x, active: r.active, ...(r.sessions === 0 ? { sessions: 0, online: false } : {}) } : x)),
+        clients: r.deleted ? d.clients.filter((x) => x.id !== c.id) : d.clients.map((x) => (x.id === c.id ? { ...x, active: r.active, ...(r.sessions === 0 ? { sessions: 0, online: false } : {}) } : x)),
         online: r.sessions === 0 ? d.online.filter((o) => o.id !== c.id) : d.online,
       }));
       push?.({
         deactivate: { type: "info", title: "Cliente desativado", message: `${c.name} não consegue mais entrar. As sessões abertas foram encerradas.` },
         activate: { title: "Cliente reativado", message: `${c.name} já pode entrar de novo com CPF e senha.` },
         end_sessions: { type: "info", title: "Sessões encerradas", message: `${c.name} precisa entrar de novo.` },
+        delete: { type: "info", title: "Cadastro excluído", message: `O CPF de ${c.name} está livre de novo.` },
       }[action]);
       load();
     } catch (e) {
@@ -200,6 +204,10 @@ export default function AccessPanel({ api, push }) {
                         </button>
                         <button type="button" className={`mini${c.active ? " danger" : " pri"}`} disabled={Boolean(b)} onClick={() => act(c, c.active ? "deactivate" : "activate")}>
                           {b === "deactivate" ? "Desativando…" : b === "activate" ? "Reativando…" : c.active ? "Desativar" : "Reativar"}
+                        </button>
+                        <button type="button" className="mini danger" disabled={Boolean(b)} onClick={() => act(c, "delete")}
+                          title="Apaga o cadastro e libera o CPF (ex.: alguém usou o CPF de outra pessoa)">
+                          {b === "delete" ? "Excluindo…" : "Excluir"}
                         </button>
                       </div>
                     </li>

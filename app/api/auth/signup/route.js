@@ -43,8 +43,10 @@ export async function POST(request) {
     } catch (e) {
       if (e.status === 409) {
         await logEvent({ type: "user.signup_duplicate", level: "warn", request, message: `Cadastro recusado: CPF ${maskCpf(cpf)} já tem conta`, meta: { cpf: maskCpf(cpf) } });
-        const msg = "Este CPF já tem cadastro. Entre com sua senha ou fale com a equipe da Mara Rosa Leilões.";
-        return json({ error: msg, fields: { cpf: msg } }, 409);
+        // resposta neutra: não diz se o CPF é de cliente, da equipe ou do TI; espera um tempo parecido com o de um cadastro
+        await new Promise((r) => setTimeout(r, 250 + Math.random() * 350));
+        const msg = "Não foi possível concluir o cadastro com esses dados. Se você já tem conta, entre com sua senha. Se precisar de ajuda, fale com a equipe da Mara Rosa Leilões.";
+        return json({ error: msg }, 409);
       }
       throw e;
     }
