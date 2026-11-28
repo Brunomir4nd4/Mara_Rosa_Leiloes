@@ -7,11 +7,12 @@ import NumberStepper from "../_ui/NumberStepper";
 import DateTimePicker from "../_ui/DateTimePicker";
 import MediaGallery, { ACCEPT_MEDIA, checkFile, uploadMedia } from "./MediaGallery";
 import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
-import { maskPlate, transportErrors } from "../../lib/transport";
+import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
+import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
 
 // arrivedAt começa com a hora atual e segue o relógio até o usuário alterar (dateEdited)
-const EMPTY = { kind: "NORMAL", farm: "", arrivedAt: "", dateEdited: false, quantity: "", sexType: "", ageMonths: "", breed: "", quality: "", reason: "", notes: "", ownerId: "", driver: "", truckModel: "", plate: "" };
+const EMPTY = { kind: "NORMAL", farm: "", arrivedAt: "", dateEdited: false, quantity: "", sexType: "", ageMonths: "", breed: "", quality: "", reason: "", notes: "", ownerId: "", driver: "", truckModel: "", plate: "", gta: "" };
 
 const FIELDS = [
   { key: "farm", id: "des-farm", label: "Fazenda" },
@@ -26,6 +27,7 @@ const FIELDS = [
   { key: "driver", id: "des-driver", label: "Motorista" },
   { key: "truckModel", id: "des-truck", label: "Modelo do caminhão" },
   { key: "plate", id: "des-plate", label: "Placa" },
+  { key: "gta", id: "des-gta", label: "Nº da GTA" },
 ];
 
 function intError(value, max, what) {
@@ -52,6 +54,7 @@ function validate(form) {
       : form.reason === "OUTRO" && form.notes.trim().length < 3 ? "Descreva o problema."
       : form.notes.length > 500 ? "Máximo de 500 caracteres." : "",
     ...transportErrors(form),
+    gta: gtaError(form.gta),
   };
   return Object.fromEntries(Object.entries(errors).filter(([, v]) => v));
 }
@@ -66,7 +69,7 @@ const KIND_TABS = [
   { id: "REFUGO", label: "Refugo" },
 ];
 
-export default function CattleForm({ records, farms = [], lots = [], onAdd, onEntryChange }) {
+export default function CattleForm({ records, farms = [], lots = [], onAdd, onEntryChange, locked = false }) {
   const [form, setForm] = useState(EMPTY);
 
   // data e hora automáticas: acompanham o relógio enquanto o usuário não alterar
@@ -78,6 +81,8 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   }, []);
   const [files, setFiles] = useState([]); // anexos escolhidos antes de salvar
   const [fileError, setFileError] = useState("");
+  const [gtaFile, setGtaFile] = useState(null); // anexo da GTA (opcional), enviado depois de salvar
+  const [gtaWarn, setGtaWarn] = useState(""); // registro salvo, mas o anexo da GTA falhou
   const [uploading, setUploading] = useState(null); // { done, total, progress }
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -130,6 +135,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
       return;
     }
     setSaving(true);
+    setGtaWarn("");
     try {
       const { dateEdited, ...rest } = form;
       const arrivedAt = (dateEdited ? new Date(form.arrivedAt) : new Date()).toISOString();
@@ -137,11 +143,24 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
       let entry = await onAdd(payload);
       // o registro já foi salvo: limpa o formulário (não dá para salvar duas vezes)
       // o caminhão costuma trazer vários lotes: mantém motorista, modelo e placa para o próximo registro
+      // a GTA é de cada viagem: o número e o anexo não passam para o próximo registro
       const pending = refugo ? files : [];
+      const pendingGta = gtaFile;
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
+      setGtaFile(null);
       setTouched({});
       setSubmitted(false);
+      // anexo da GTA (opcional): se falhar, o registro continua salvo e o anexo pode ir pela lista
+      if (pendingGta) {
+        setUploading({ gta: true });
+        try {
+          entry = await uploadGta("entries", entry.id, pendingGta);
+          onEntryChange(entry);
+        } catch (e) {
+          setGtaWarn(`Desembarque salvo, mas o anexo da GTA (${pendingGta.name}) não foi enviado: ${e.message} Envie de novo pelo botão “Anexar” na coluna GTA da lista abaixo.`);
+        }
+      }
       // anexos: enviados um por vez; se algum falhar, os outros seguem e o aviso diz qual reenviar pela galeria
       const failed = [];
       for (const [i, f] of pending.entries()) {
@@ -182,7 +201,8 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className={refugo ? "is-refugo" : ""}>
+      {/* leilão finalizado: o formulário fica só para consulta */}
+      <form onSubmit={handleSubmit} noValidate className={`${refugo ? "is-refugo" : ""}${locked ? " is-locked" : ""}`} inert={locked || undefined} aria-disabled={locked || undefined}>
         {submitted && errorCount > 0 && (
           <div className="vbox" role="alert">
             <span className="vbox-ico" aria-hidden="true">!</span>
@@ -294,8 +314,8 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                     Usar o último ({lastTruck.plate})
                   </button>
                 )}
-                {(form.driver || form.truckModel || form.plate) && (
-                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "" }))}>Limpar</button>
+                {(form.driver || form.truckModel || form.plate || form.gta) && (
+                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" }))}>Limpar</button>
                 )}
               </div>
             </div>
@@ -321,6 +341,11 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                   value={form.plate} onChange={(e) => set("plate", maskPlate(e.target.value))} onBlur={() => touch("plate")} />
                 <FieldError id="des-plate-err" message={show("plate")} />
               </div>
+            </div>
+            {/* GTA da viagem: número obrigatório + anexo opcional (não é preenchida pelo "Usar o último") */}
+            <div className="gta-row">
+              <GtaNumberField id="des-gta" value={form.gta} onChange={(v) => set("gta", v)} onBlur={() => touch("gta")} error={show("gta")} />
+              <GtaFilePicker id="des-gta-file" file={gtaFile} onChange={setGtaFile} />
             </div>
           </div>
 
@@ -385,10 +410,18 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
           )}
         </div>
 
-        {uploading && (
+        {uploading && (uploading.gta ? (
+          <div className="up-status" role="status">Enviando o anexo da GTA…</div>
+        ) : (
           <div className="up-status" role="status">
             Enviando anexo {uploading.done + 1} de {uploading.total}… {uploading.progress}%
             <span className="up-bar"><span style={{ width: `${uploading.progress}%` }} /></span>
+          </div>
+        ))}
+        {gtaWarn && (
+          <div className="vbox gta-warn" role="alert">
+            <span className="vbox-ico" aria-hidden="true">!</span>
+            <div><strong>Anexo da GTA não enviado</strong><p>{gtaWarn}</p></div>
           </div>
         )}
         {submitError && (
@@ -424,7 +457,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
             <table>
               <thead>
                 <tr>
-                  <th>Tipo</th><th>Desembarque</th><th>Caminhão</th><th>Fazenda</th><th>Qtd.</th><th>Sexo / Tipo</th><th>Idade</th>
+                  <th>Tipo</th><th>Desembarque</th><th>Caminhão</th><th>GTA</th><th>Fazenda</th><th>Qtd.</th><th>Sexo / Tipo</th><th>Idade</th>
                   <th>Raça</th><th>Categoria</th><th>Qualidade</th><th>Anexos</th><th>Lote</th>
                 </tr>
               </thead>
@@ -448,6 +481,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                           </span>
                         ) : "—"}
                       </td>
+                      <td className="nowrap"><GtaBadge record={r} kind="entries" editable={!locked} onChange={onEntryChange} /></td>
                       <td>{r.farm}</td>
                       <td>{r.quantity}</td>
                       <td>{label(r.sexType)}</td>
@@ -493,7 +527,8 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                 <span className="gd-kick">{isRefugo(openEntry) ? `Refugo · ${label(openEntry.reason)}` : "Gado normal"}</span>
                 <h3 id="gd-title">{openEntry.quantity} {label(categoryOf(openEntry.sexType, openEntry.ageMonths))} · {openEntry.farm}</h3>
                 <p className="gd-date">Desembarque em {formatDateTime(openEntry.arrivedAt ?? openEntry.createdAt)}
-                  {openEntry.plate && ` · Caminhão ${openEntry.plate} (${openEntry.truckModel}), motorista ${openEntry.driver}`}</p>
+                  {openEntry.plate && ` · Caminhão ${openEntry.plate} (${openEntry.truckModel}), motorista ${openEntry.driver}`}
+                  {openEntry.gta?.number && ` · GTA ${openEntry.gta.number}`}</p>
                 {openEntry.notes && <p className="gd-notes">“{openEntry.notes}”</p>}
               </div>
               <button type="button" className="gd-x" onClick={() => setGallery(null)} aria-label="Fechar"><Icon name="x" /></button>

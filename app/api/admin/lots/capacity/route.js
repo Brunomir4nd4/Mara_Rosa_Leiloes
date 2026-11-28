@@ -1,23 +1,29 @@
 import { changeTotalLots, getTotalLots } from "../../../../../lib/db";
+
 import { MAX_LOTS } from "../../../../../lib/catalog";
-import { fail, json, readJson, requireAdmin, serverError } from "../../../../../lib/api";
+import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../../lib/api";
+import { logEvent } from "../../../../../lib/logs";
+import { STAFF } from "../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
+
+const auctionParam = (request) => new URL(request.url).searchParams.get("auction") || null;
 
 // Quantidade de lotes do leilão
 export async function GET(request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
   try {
-    return json({ total: await getTotalLots(), max: MAX_LOTS });
+    return json({ total: await getTotalLots(auctionParam(request)), max: MAX_LOTS });
   } catch (e) {
+    if (e.status) return fail(e.message, e.status);
     return serverError(e);
   }
 }
 
 // { add: n } cria n lotes no final; { remove: n } remove n lotes disponíveis do final
 export async function POST(request) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
 
   const b = await readJson(request);
@@ -29,7 +35,13 @@ export async function POST(request) {
   }
 
   try {
-    return json({ ...(await changeTotalLots(delta)), max: MAX_LOTS });
+    const { total, auctionId: usedAuction } = await changeTotalLots(typeof b?.auctionId === "string" ? b.auctionId : auctionParam(request), delta);
+    await logEvent({
+      type: "lot.capacity", request, user,
+      message: `${user.name} ${delta > 0 ? `adicionou ${delta}` : `removeu ${-delta}`} lote(s): agora são ${total}`,
+      meta: { auctionId: usedAuction, from: total - delta, to: total, delta },
+    });
+    return json({ total, max: MAX_LOTS });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

@@ -1,6 +1,7 @@
 import { fail, json, requireUser, serverError } from "../../../../../lib/api";
 import { canAccess, deleteOwnMessage, messageReceipts } from "../../../../../lib/chat";
 import { removeMediaFile } from "../../../../../lib/files";
+import { logEvent } from "../../../../../lib/logs";
 
 export const runtime = "nodejs";
 
@@ -23,8 +24,11 @@ export async function DELETE(request, { params }) {
   const { user, denied } = await requireUser(request);
   if (denied) return denied;
   try {
-    const { file } = await deleteOwnMessage((await params).id, user.id);
+    const id = (await params).id;
+    const { chatId, file } = await deleteOwnMessage(id, user.id);
     await removeMediaFile(file);
+    // só ids: o texto da mensagem nunca vai para o log
+    await logEvent({ type: "chat.message_delete", request, user, message: `${user.name} apagou uma mensagem própria`, meta: { messageId: id, chatId, fileRemoved: Boolean(file) } });
     return json({ ok: true });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

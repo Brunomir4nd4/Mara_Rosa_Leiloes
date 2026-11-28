@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { REFUGO_SHORT, ageLabel, categoryOf, isRefugo, label, lotTitle, summarize } from "../../lib/catalog";
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import MediaGallery from "./MediaGallery";
+import { GtaBadge } from "./GtaAttach";
 import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
 
@@ -212,11 +214,35 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
 }
 
 /* ---------- Lote vinculado (com dados do desembarque e anexos) ---------- */
-function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
+function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked, total, byNumber, onMove }) {
   const s = summarize(entries);
   const refugo = lotIsRefugo(record);
+  const [to, setTo] = useState("");
+  const [moving, setMoving] = useState(false);
+  const target = to ? byNumber.get(Number(to)) : null;
+  async function move() {
+    if (!to) return;
+    setMoving(true);
+    try { await onMove(record, Number(to)); setTo(""); } finally { setMoving(false); }
+  }
   return (
     <div className="ld">
+      {!locked && onMove && (
+        <div className="ld-move">
+          <label htmlFor={`ld-move-${record.id}`}>Mudar o número do lote</label>
+          <div className="ld-move-row">
+            <select id={`ld-move-${record.id}`} value={to} onChange={(e) => setTo(e.target.value)}>
+              <option value="">Escolha o novo número…</option>
+              {Array.from({ length: total }, (_, i) => i + 1).filter((n) => n !== record.lot).map((n) => {
+                const o = byNumber.get(n);
+                return <option key={n} value={n}>Lote {pad(n)} — {o ? `trocar com ${o.farm}` : "disponível"}</option>;
+              })}
+            </select>
+            <button type="button" className="ld-move-btn" onClick={move} disabled={!to || moving}>{moving ? "Movendo…" : target ? "Trocar" : "Mover"}</button>
+          </div>
+          <p className="ld-move-hint">Só o número muda; fazenda, gado, pista, vídeo e retiradas continuam iguais. Também dá para arrastar o lote no quadro (no celular, segure o lote um instante e arraste).</p>
+        </div>
+      )}
       <p className="ld-farm">{record.farm}</p>
       <h3>{lotTitle(s)}{refugo && <span className="rf-tag">Refugo</span>}</h3>
       <dl className="ld-stats">
@@ -230,6 +256,7 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
           <li key={e.id} className={isRefugo(e) ? "refugo" : ""}>
             <span className="ld-line">{entryLine(e)}</span>
             <span className="ld-date">Desembarque em {formatDateTime(e.arrivedAt ?? e.createdAt)}</span>
+            {(e.gta?.number || e.gta?.file) && <span className="ld-gta"><GtaBadge record={e} kind="entries" compact /></span>}
             {isRefugo(e) && (
               <>
                 <span className="ld-ref">{label(e.reason)}</span>
@@ -237,12 +264,12 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange }) {
               </>
             )}
             {(isRefugo(e) || e.media?.length > 0) && (
-              <MediaGallery entry={e} onChange={onEntryChange} editable compact />
+              <MediaGallery entry={e} onChange={onEntryChange} editable={!locked} compact />
             )}
           </li>
         ))}
       </ul>
-      <button type="button" className="danger" onClick={onAskUnlink}>Desvincular lote</button>
+      {!locked && <button type="button" className="danger" onClick={onAskUnlink}>Desvincular lote</button>}
     </div>
   );
 }
@@ -371,7 +398,82 @@ function CapacityDialog({ open, onClose, total, max, trailingFree, onChange }) {
 }
 
 /* ---------- Tela de lotes ---------- */
-export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque }) {
+export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque, locked = false, onMove }) {
+  // arrastar um lote vinculado para outro número (livre = muda; ocupado = troca)
+  // Arraste próprio (mouse e toque): no mouse começa ao mover; no toque, segurando o lote ~0,3 s.
+  const [drag, setDrag] = useState(null); // número do lote sendo arrastado
+  const [over, setOver] = useState(null); // número sob o dedo/cursor
+  const [ghost, setGhost] = useState(null); // { n, x, y } etiqueta que acompanha o ponteiro
+  const canDrag = Boolean(onMove) && !locked;
+  const press = useRef(null);
+  const suppressClick = useRef(false);
+  const moveRef = useRef(null);
+  const lotAt = (x, y) => {
+    const el = document.elementFromPoint(x, y)?.closest?.("[data-lot]");
+    if (el) return Number(el.dataset.lot);
+    let best = null;
+    let bestD = 40;
+    for (const t of document.querySelectorAll(".lots [data-lot]")) {
+      const r = t.getBoundingClientRect();
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; best = Number(t.dataset.lot); }
+    }
+    return best;
+  };
+  function startPress(e, n, rec) {
+    if (!canDrag || !rec || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const p = { n, x: e.clientX, y: e.clientY, started: false, type: e.pointerType };
+    press.current = p;
+    if (e.pointerType !== "mouse") p.timer = setTimeout(() => { if (press.current === p) begin(p, p.x, p.y); }, 300);
+  }
+  function begin(p, x, y) {
+    p.started = true;
+    setDrag(p.n);
+    setGhost({ n: p.n, x, y });
+    navigator.vibrate?.(15);
+  }
+  useEffect(() => {
+    const move = (e) => {
+      const p = press.current;
+      if (!p) return;
+      if (!p.started) {
+        const d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+        if (p.type === "mouse" && d > 3) begin(p, e.clientX, e.clientY);
+        else if (p.type !== "mouse" && d > 10) { clearTimeout(p.timer); press.current = null; } // é rolagem, não arraste
+        else { p.x = e.clientX; p.y = e.clientY; }
+        return;
+      }
+      setGhost((g) => (g ? { ...g, x: e.clientX, y: e.clientY } : g));
+      const n = lotAt(e.clientX, e.clientY);
+      setOver(n && n !== p.n ? n : null);
+    };
+    const end = (e) => {
+      const p = press.current;
+      press.current = null;
+      if (!p) return;
+      clearTimeout(p.timer);
+      if (!p.started) return;
+      suppressClick.current = true;
+      setTimeout(() => { suppressClick.current = false; }, 80);
+      const n = e.type === "pointercancel" ? null : lotAt(e.clientX, e.clientY);
+      setDrag(null); setOver(null); setGhost(null);
+      if (n && n !== p.n) moveRef.current?.(p.n, n);
+    };
+    // durante o arraste no toque, a página não rola
+    const touchMove = (e) => { if (press.current?.started) e.preventDefault(); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    window.addEventListener("touchmove", touchMove, { passive: false });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("touchmove", touchMove);
+    };
+  }, []);
   const [selected, setSelected] = useState(null);
   const [status, setStatus] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -427,6 +529,21 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
     if (!q) return true;
     const num = q.replace(/^0+(?=\d)/, "");
     return String(n) === num || pad(n) === q || Boolean(rec?.farm.toLowerCase().includes(q));
+  }
+
+  moveRef.current = (from, to) => { const rec = byNumber.get(from); if (rec) moveTo(rec, to).catch(() => {}); };
+  const [swapAsk, setSwapAsk] = useState(null); // { rec, other, to } troca aguardando confirmação
+  const [swapping, setSwapping] = useState(false);
+  async function moveTo(rec, n, confirmed = false) {
+    const other = byNumber.get(n);
+    if (other && !confirmed) { setSwapAsk({ rec, other, to: n }); return; }
+    await onMove(rec, n);
+    setSelected(n);
+  }
+  async function confirmSwap() {
+    if (!swapAsk) return;
+    setSwapping(true);
+    try { await moveTo(swapAsk.rec, swapAsk.to, true); } catch {} finally { setSwapping(false); setSwapAsk(null); }
   }
 
   function select(n) {
@@ -486,9 +603,11 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
               <h2 id="board-title">Quadro de lotes</h2>
               <p>{total} lotes · {linkedCount} vinculados · {freeCount} disponíveis</p>
             </div>
-            <button type="button" className="btn-add" onClick={() => setCapOpen(true)}>
-              <span aria-hidden="true"><PlusIcon /></span> Adicionar lotes
-            </button>
+            {!locked && (
+              <button type="button" className="btn-add" onClick={() => setCapOpen(true)}>
+                <span aria-hidden="true"><PlusIcon /></span> Adicionar lotes
+              </button>
+            )}
           </header>
 
           <div className="board-tools">
@@ -528,8 +647,12 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
                 const on = selected === n;
                 return (
                   <li key={n} style={{ "--i": Math.min(i, 30) }}>
-                    <button type="button" className={`lt ${rec ? "is-linked" : "is-free"}${lotIsRefugo(rec) ? " is-refugo" : ""}${on ? " is-sel" : ""}${fresh.has(n) ? " is-new" : ""}`}
-                      aria-pressed={on} onClick={() => select(n)}
+                    <button type="button" className={`lt ${rec ? "is-linked" : "is-free"}${lotIsRefugo(rec) ? " is-refugo" : ""}${on ? " is-sel" : ""}${fresh.has(n) ? " is-new" : ""}${drag === n ? " is-drag" : ""}${over === n && drag !== n ? " is-over" : ""}`}
+                      aria-pressed={on} onClick={() => { if (!suppressClick.current) select(n); }}
+                      data-lot={n} data-drag={canDrag && rec ? "1" : undefined}
+                      onPointerDown={(e) => startPress(e, n, rec)}
+                      onContextMenu={(e) => { if (canDrag && rec) e.preventDefault(); }}
+                      onDragStart={(e) => e.preventDefault()}
                       aria-label={rec ? `Lote ${n}: vinculado à ${rec.farm}, ${lotTitle(s)}` : `Lote ${n}: disponível`}>
                       <span className="lt-head">
                         <span className="lt-label">Lote</span>
@@ -559,7 +682,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
                   </li>
                 );
               })}
-              {(status === "ALL" || status === "FREE") && !query && total < max && (
+              {!locked && (status === "ALL" || status === "FREE") && !query && total < max && (
                 <li style={{ "--i": Math.min(shown.length, 30) }}>
                   <button type="button" className="lt-addtile" onClick={() => setCapOpen(true)}>
                     <span aria-hidden="true"><PlusIcon /></span>
@@ -571,6 +694,24 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
           )}
         </section>
 
+        {swapAsk && typeof document !== "undefined" && createPortal(
+          <div className="lt-swap" role="dialog" aria-label="Confirmar troca de lotes">
+            <div className="lt-swap-txt">
+              <strong>Trocar o lote {pad(swapAsk.rec.lot)} com o lote {pad(swapAsk.to)}?</strong>
+              <span>{swapAsk.rec.farm} ⇄ {swapAsk.other.farm}. Só os números mudam; gado, pista e retiradas continuam com cada lote.</span>
+            </div>
+            <div className="lt-swap-btns">
+              <button type="button" className="lt-swap-no" onClick={() => setSwapAsk(null)} disabled={swapping}>Cancelar</button>
+              <button type="button" className="lt-swap-yes" onClick={confirmSwap} disabled={swapping} autoFocus>{swapping ? "Trocando…" : "Trocar"}</button>
+            </div>
+          </div>,
+          document.querySelector(".dash") ?? document.body,
+        )}
+        {ghost && (
+          <div className="lt-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
+            Lote {pad(ghost.n)}{over ? <> → <b>{pad(over)}</b>{byNumber.get(over) ? " (trocar)" : ""}</> : null}
+          </div>
+        )}
         <aside className="detail" ref={detailRef} aria-live="polite">
           {!selected ? (
             <div className="detail-empty">
@@ -586,7 +727,10 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
                 <button type="button" className="dh-close" onClick={() => setSelected(null)} aria-label="Fechar detalhe"><Icon name="x" /></button>
               </header>
               {selRec ? (
-                <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} />
+                <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} locked={locked}
+                  total={total} byNumber={byNumber} onMove={onMove ? moveTo : null} />
+              ) : locked ? (
+                <p className="lb-locked">Leilão finalizado: este lote ficou sem vínculo e não pode mais ser usado.</p>
               ) : (
                 <LinkForm key={selected} lot={selected} farms={farms} available={available}
                   onLink={onLink} goToDesembarque={goToDesembarque} />

@@ -1,4 +1,4 @@
-import { getTotalLots, listEntries, listLots } from "../../../lib/db";
+import { listEntries, listLots, resolveAuction } from "../../../lib/db";
 import { label, summarize } from "../../../lib/catalog";
 import { PISTA_STATUS, STATUS_INFO, brl } from "../../../lib/pista";
 import ReportActions from "./ReportActions";
@@ -22,14 +22,21 @@ export async function generateMetadata() {
   return { title: `Relatorio-de-pista-Mara-Rosa-${d}` };
 }
 
-export default async function RelatorioPage() {
+export default async function RelatorioPage({ searchParams }) {
   // o relatório tem comprador e valores: confere a sessão no banco (não só a assinatura do cookie)
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getSessionUser(token);
   if (!user) redirect("/api/auth/logout?next=/painel/relatorio");
   if (!OFFICE.includes(user.role)) redirect("/painel"); // Curral não vê valores da pista
 
-  const [entryList, lotList, totalLots] = await Promise.all([listEntries(), listLots(), getTotalLots()]);
+  // relatório de um leilão (?auction=id; sem: o leilão em andamento)
+  const aParam = String((await searchParams)?.auction ?? "");
+  const auction = await resolveAuction(/^[0-9a-f]{24}$/.test(aParam) ? aParam : null).catch(() => null);
+  if (!auction) redirect("/painel?aba=pista");
+  const aid = auction._id.toString();
+  const totalLots = auction.totalLots;
+  const [entryList, lotList] = await Promise.all([listEntries(aid), listLots(aid)]);
+  const auctionLabel = `${auction.name} · ${auction.date.split("-").reverse().join("/")}${auction.status === "FINALIZADO" ? " · finalizado" : " · em andamento"}`;
   const entriesById = new Map(entryList.map((e) => [e.id, e]));
   const rows = lotList.filter((l) => l.kind !== "REFUGO").map((l) => { // refugo não vai para a pista
     const entries = l.entryIds.map((id) => entriesById.get(id)).filter(Boolean);
@@ -71,6 +78,7 @@ export default async function RelatorioPage() {
           <div className="rp-title">
             <span className="rp-kick">Mara Rosa Leilões · A vitrine do boi</span>
             <h1>Relatório de Pista</h1>
+            <p>{auctionLabel}</p>
             <p>Resultado pós-leilão · emitido em {issued}</p>
           </div>
           <dl className="rp-meta">
@@ -188,6 +196,21 @@ export default async function RelatorioPage() {
             )}
           </div>
         </section>
+
+        {/* leilão finalizado: fazendas com o cadastro de quando o leilão foi finalizado (edições depois não mudam) */}
+        {auction.status === "FINALIZADO" && auction.farmsSnapshot?.length > 0 && (
+          <section className="rp-sec">
+            <h3>Fazendas vendedoras · cadastro na finalização</h3>
+            <table className="rp-table small">
+              <thead><tr><th>Fazenda</th><th>Titular</th><th>Telefone</th><th>CNPJ</th><th>Criador</th></tr></thead>
+              <tbody>
+                {auction.farmsSnapshot.map((fz) => (
+                  <tr key={fz.farmName}><td>{fz.farmName}{fz.tradeName ? ` (${fz.tradeName})` : ""}</td><td>{fz.ownerName ?? "—"}</td><td>{fz.phone || "—"}</td><td>{fz.cnpj || "—"}</td><td>{fz.criadorName || "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <footer className="rp-foot">
           <span>Mara Rosa Leilões · Relatório de pista</span>

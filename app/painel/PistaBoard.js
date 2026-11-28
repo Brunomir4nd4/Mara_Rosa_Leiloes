@@ -39,7 +39,7 @@ function Field({ id, label: text, error, help, children, wide }) {
 }
 
 /* ---------- Console do lote em pista ---------- */
-function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate, onPick, onDirty }) {
+function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate, onPick, onDirty, locked }) {
   const [form, setForm] = useState({ ...EMPTY_PISTA, ...(lot.pista ?? {}) });
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
@@ -80,9 +80,9 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
         <span className="ring-kicker">Lote na pista</span>
         <div className="ring-no" id="ring-title"><small>Lote</small>{pad(lot.lot)}</div>
         <div className="ring-nav">
-          <button type="button" onClick={() => onNavigate(-1)} disabled={index === 0} aria-label="Lote anterior">‹</button>
+          <button type="button" onClick={() => onNavigate(-1)} disabled={index === 0} aria-label="Lote anterior"><Icon name="chevLeft" size={18} /></button>
           <LotPicker rows={rows} currentId={lot.id} onPick={onPick} />
-          <button type="button" onClick={() => onNavigate(1)} disabled={index === rows.length - 1} aria-label="Próximo lote">›</button>
+          <button type="button" onClick={() => onNavigate(1)} disabled={index === rows.length - 1} aria-label="Próximo lote"><Icon name="chevRight" size={18} /></button>
         </div>
         <h3>{lotTitle(summary)}{lot.kind === "REFUGO" && <span className="rf-tag">Refugo</span>}</h3>
         <dl className="ring-data">
@@ -98,7 +98,8 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
         <p className="ring-lock">Dados do desembarque · não editáveis aqui</p>
       </div>
 
-      <form className="ring-form" noValidate onSubmit={(e) => { e.preventDefault(); save(true); }}>
+      {/* leilão finalizado: resultado só para consulta */}
+      <form className={`ring-form${locked ? " is-locked" : ""}`} noValidate onSubmit={(e) => { e.preventDefault(); save(true); }} inert={locked || undefined}>
         <fieldset className="ring-status">
           <legend>Situação do lote</legend>
           <div className="seg" id="ps-status" tabIndex={-1}>
@@ -186,7 +187,7 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
 }
 
 /* ---------- Tela da Pista ---------- */
-export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyChange }) {
+export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyChange, auctionId, locked = false }) {
   const [current, setCurrent] = useState(null);
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -288,7 +289,7 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyCh
         </div>
       </dl>
 
-      <RingConsole key={active.lot.id + (active.lot.pista?.updatedAt ?? "")} lot={active.lot} summary={active.s} entryRows={rowsOf(active.lot)}
+      <RingConsole locked={locked} key={active.lot.id + (active.lot.pista?.updatedAt ?? "")} lot={active.lot} summary={active.s} entryRows={rowsOf(active.lot)}
         rows={rows} index={index} onSave={onSave} onNavigate={navigate} onPick={go} onDirty={onDirty} />
 
       <section className="listing" aria-labelledby="listing-title">
@@ -309,11 +310,11 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyCh
               <input placeholder="Buscar lote, fazenda…" value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
             <div className="report-btns">
-              <a className="btn-tool" href="/painel/relatorio" target="_blank" rel="noopener">
+              <a className="btn-tool" href={`/painel/relatorio${auctionId ? `?auction=${auctionId}` : ""}`} target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" /></svg>
                 Visualizar relatório
               </a>
-              <a className="btn-tool primary" href="/painel/relatorio?pdf=1" target="_blank" rel="noopener">
+              <a className="btn-tool primary" href={`/painel/relatorio?${auctionId ? `auction=${auctionId}&` : ""}pdf=1`} target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9l3.5-3.5 1.4 1.4L12 16.8 6.1 10.9l1.4-1.4L11 13zM5 18h14v2H5z" /></svg>
                 Baixar PDF
               </a>

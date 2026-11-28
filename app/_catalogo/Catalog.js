@@ -175,7 +175,10 @@ function useCatalogEffects() {
   return showTop;
 }
 
-export default function Catalog({ lots }) {
+const fmtDay = (d) => (d ? d.split("-").reverse().join("/") : "");
+const longDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+
+export default function Catalog({ lots, auctions = [], current = null, viewer = null }) {
   useCatalogEffects();
   const [sex, setSex] = useState("ALL");
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -239,19 +242,47 @@ export default function Catalog({ lots }) {
         </a>
         <div className="cat-hero">
           <div className="cat-actions">
-          <a href="/login" className="to-login">
-            <span className="tl-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" /></svg>
+          {viewer?.client ? (
+            <span className="cat-account">
+              <span className="ca-hello"><small>Olá,</small>{viewer.name.split(" ")[0]}</span>
+              <button type="button" className="ca-out" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/catalogo"; }}>Sair</button>
             </span>
-            <span className="tl-txt"><small>Voltar para</small>Login</span>
-          </a>
+          ) : viewer ? (
+            <a href="/painel" className="to-login">
+              <span className="tl-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" /></svg></span>
+              <span className="tl-txt"><small>Voltar para</small>Painel</span>
+            </a>
+          ) : (
+            <span className="cat-account">
+              <a href="/login" className="ca-in">Entrar</a>
+              <a href="/cadastro" className="ca-signup">Cadastre-se</a>
+            </span>
+          )}
           <PageTheme placement="inline" />
           </div>
           <p className="kicker">A vitrine do boi</p>
           <h1>Catálogo de lotes</h1>
-          <p className="lead">Confira os lotes deste leilão: categoria, raça, idade e qualidade de cada um.</p>
+          <p className="lead">{current
+            ? <>Lotes do <b>{current.name}</b> · {longDay(current.date)}{current.place ? ` · ${current.place}` : ""}. Categoria, raça, idade e qualidade de cada um.</>
+            : "Confira os lotes deste leilão: categoria, raça, idade e qualidade de cada um."}</p>
         </div>
       </header>
+
+      {auctions.length > 0 && (
+        <nav className="cat-auctions" aria-label="Leilões por data">
+          <span className="ca-label">Leilões</span>
+          <div className="ca-list">
+            {[...auctions].sort((a, b) => (a.status === b.status ? (a.status === "ANDAMENTO" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) : a.status === "ANDAMENTO" ? -1 : 1)).map((a) => (
+              <a key={a.id} href={`/catalogo?leilao=${a.id}`} className={`ca-chip${a.id === current?.id ? " on" : ""}${a.status === "FINALIZADO" ? " done" : ""}`}
+                aria-current={a.id === current?.id ? "page" : undefined}>
+                <b>{fmtDay(a.date)}</b>
+                <span>{a.name}</span>
+                <em>{a.status === "FINALIZADO" ? "Realizado" : a.date > new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) ? "Próximo" : "Em andamento"}</em>
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
 
       <dl className="stats" aria-live="polite">
         <div style={{ "--i": 0 }}><dt>Lotes</dt><dd><CountUp value={visible.length} /></dd></div>

@@ -1,5 +1,6 @@
 import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
 import { canAccess, isGroupId, updateGroup } from "../../../../../../lib/chat";
+import { logEvent } from "../../../../../../lib/logs";
 import { sender } from "../../../access";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ export async function POST(request, { params }) {
   try {
     if (!isGroupId(chatId) || !(await canAccess(chatId, user.id))) return fail("Grupo não encontrado.", 404);
     await updateGroup(chatId, { remove: [user.id] }, sender(user), new Map());
+    await logEvent({ type: "chat.group_leave", request, user, message: `${user.name} saiu de um grupo do chat`, meta: { chatId } });
     return json({ ok: true });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

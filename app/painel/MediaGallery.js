@@ -60,9 +60,9 @@ function Lightbox({ items, index, onClose, onIndex }) {
             ? <img src={mediaUrl(m)} alt={m.name || "Foto do animal"} />
             : <video key={m.id} src={mediaUrl(m)} controls autoPlay playsInline />}
           <div className="lb-bar">
-            <button type="button" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Anterior">‹</button>
+            <button type="button" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Anterior"><Icon name="chevLeft" size={16} /></button>
             <span>{m.name || (m.kind === "photo" ? "Foto" : "Vídeo")} · {index + 1} de {items.length}</span>
-            <button type="button" onClick={() => onIndex(index + 1)} disabled={index === items.length - 1} aria-label="Próximo">›</button>
+            <button type="button" onClick={() => onIndex(index + 1)} disabled={index === items.length - 1} aria-label="Próximo"><Icon name="chevRight" size={16} /></button>
           </div>
         </div>
       )}

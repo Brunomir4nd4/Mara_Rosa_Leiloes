@@ -1,5 +1,6 @@
 import { fail, json, requireUser, serverError } from "../../../../../lib/api";
 import { removeMediaFile, saveUpload } from "../../../../../lib/files";
+import { logEvent } from "../../../../../lib/logs";
 import { avatarUrl, setAvatar } from "../../../../../lib/profiles";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export async function POST(request) {
     const avatar = { file: saved.file, size: saved.size, uploadedAt: new Date().toISOString() };
     const previous = await setAvatar(user.cpf, avatar);
     await removeMediaFile(previous?.file);
+    await logEvent({ type: "user.avatar", request, user, message: `${user.name} trocou a foto de perfil`, meta: { file: saved.file, size: saved.size } });
     return json({ avatar: avatarUrl(avatar) });
   } catch (e) {
     if (saved?.file) await removeMediaFile(saved.file).catch(() => {});
@@ -38,6 +40,7 @@ export async function DELETE(request) {
   try {
     const previous = await setAvatar(user.cpf, null);
     await removeMediaFile(previous?.file);
+    if (previous) await logEvent({ type: "user.avatar", request, user, message: `${user.name} removeu a foto de perfil`, meta: { removed: previous.file ?? null } });
     return json({ avatar: null });
   } catch (e) {
     return serverError(e);

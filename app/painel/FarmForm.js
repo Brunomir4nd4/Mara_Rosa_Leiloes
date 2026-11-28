@@ -33,7 +33,58 @@ function FieldError({ id, message }) {
   return message ? <p className="ferr" id={id} role="alert">{message}</p> : null;
 }
 
-export default function FarmForm({ records, criadores = [], onAdd, onCriadorChange }) {
+// Edição do cadastro dentro do cartão da fazenda
+function FarmEditor({ farm, records, onSave, onCancel }) {
+  const [form, setForm] = useState({ cpf: farm.cpf, ownerName: farm.ownerName, phone: farm.phone ?? "", farmName: farm.farmName, tradeName: farm.tradeName ?? "", cnpj: farm.cnpj ?? "" });
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  const others = new Set(records.filter((r) => r.id !== farm.id).map((r) => r.farmName.trim().toLowerCase()));
+  const errors = validate(form, others);
+  const show = (k) => submitted && errors[k];
+  const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setErr(""); };
+  const renamed = form.farmName.trim() !== farm.farmName;
+  async function submit(e) {
+    e.preventDefault();
+    setSubmitted(true);
+    if (Object.keys(errors).length) return;
+    setSaving(true);
+    try { await onSave(farm, form); } catch (e2) { setErr(e2.message); setSaving(false); }
+  }
+  // `mask` formata o valor ao digitar; não vai para o <input>
+  const field = (k, label, { mask, ...props } = {}) => (
+    <div className={`fld${show(k) ? " has-err" : ""}`}>
+      <label htmlFor={`fe-${k}-${farm.id}`}>{label}</label>
+      <input id={`fe-${k}-${farm.id}`} value={form[k]} aria-invalid={show(k) ? "true" : "false"} {...props}
+        onChange={(e) => set(k, mask ? mask(e.target.value) : e.target.value)} />
+      <FieldError id={`fe-${k}-${farm.id}-err`} message={show(k)} />
+    </div>
+  );
+  return (
+    <form className="farm-edit" onSubmit={submit} noValidate>
+      <div className="farm-edit-grid">
+        {field("farmName", "Nome da fazenda", { maxLength: 120, autoComplete: "off" })}
+        {field("tradeName", "Nome fantasia (opcional)", { maxLength: 120, autoComplete: "off" })}
+        {field("ownerName", "Nome do titular", { maxLength: 120, autoComplete: "off" })}
+        {field("cpf", "CPF do titular", { inputMode: "numeric", maxLength: 14, mask: formatCpf })}
+        {field("phone", "Telefone / WhatsApp", { type: "tel", inputMode: "tel", maxLength: 15, mask: maskPhone })}
+        {field("cnpj", "CNPJ (opcional)", { maxLength: 18, mask: maskCnpj })}
+      </div>
+      <p className="farm-edit-note">
+        {renamed ? <>O novo nome passa a valer nos leilões <b>em andamento</b>. </> : null}
+        Leilões já finalizados continuam com o cadastro de quando foram finalizados.
+      </p>
+      {err && <p className="ferr" role="alert">{err}</p>}
+      <div className="farm-edit-btns">
+        <button type="button" className="fe-cancel" onClick={onCancel} disabled={saving}>Cancelar</button>
+        <button type="submit" className="fe-save" disabled={saving}>{saving ? "Salvando…" : "Salvar alterações"}</button>
+      </div>
+    </form>
+  );
+}
+
+export default function FarmForm({ records, criadores = [], onAdd, onCriadorChange, onEdit }) {
+  const [editing, setEditing] = useState(null); // id da fazenda em edição
   const [form, setForm] = useState(EMPTY);
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -133,7 +184,7 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
             <FieldError id="farm-cnpj-err" message={show("cnpj")} />
           </div>
           <div className="fld wide">
-            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">(opcional — os refugos desta fazenda já saem vinculados a ele)</span></label>
+            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">(opcional — os refugos desta fazenda saem vinculados a ele; trocar depois corrige os dos leilões em andamento)</span></label>
             <Select id="farm-criador" value={form.criadorId} onChange={(v) => set("criadorId", v)} placeholder="Selecione o criador…"
               options={[{ value: "", label: "Sem criador", hint: "Pode definir depois na lista abaixo" }, ...criadores.map((c) => ({ value: c.id, label: c.name }))]} />
             {criadores.length === 0 && <p className="hint">Nenhum usuário Criador cadastrado. Crie em Admin → Usuários com a função Criador.</p>}
@@ -158,11 +209,22 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
         // cartões com todos os dados (sem tabela para arrastar para o lado)
         <div className="farm-cards">
           {records.map((r) => (
-            <article key={r.id} className="farm-card">
+            <article key={r.id} className={`farm-card${editing === r.id ? " editing" : ""}`}>
               <header>
-                <strong>{r.farmName}</strong>
-                {r.tradeName && <span>{r.tradeName}</span>}
+                <span className="farm-card-t">
+                  <strong>{r.farmName}</strong>
+                  {r.tradeName && <span>{r.tradeName}</span>}
+                </span>
+                {onEdit && editing !== r.id && (
+                  <button type="button" className="farm-card-edit" onClick={() => setEditing(r.id)} aria-label={`Editar ${r.farmName}`}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" /></svg> Editar
+                  </button>
+                )}
               </header>
+              {editing === r.id ? (
+                <FarmEditor farm={r} records={records} onCancel={() => setEditing(null)}
+                  onSave={async (farm, form) => { await onEdit(farm, form); setEditing(null); }} />
+              ) : (<>
               <dl>
                 <div><dt>Titular</dt><dd>{r.ownerName}</dd></div>
                 <div><dt>Telefone</dt><dd>{r.phone || "—"}</dd></div>
@@ -175,6 +237,7 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
                   options={[{ value: "", label: "Sem criador" }, ...criadores.map((c) => ({ value: c.id, label: c.name })),
                     ...(r.criadorId && !criadores.some((c) => c.id === r.criadorId) ? [{ value: r.criadorId, label: `${r.criadorName ?? "Criador"} (inativo)`, disabled: true }] : [])]} />
               </div>
+              </>)}
             </article>
           ))}
         </div>

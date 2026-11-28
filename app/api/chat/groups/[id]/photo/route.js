@@ -1,6 +1,7 @@
 import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
 import { canAccess, isGroupId, updateGroup } from "../../../../../../lib/chat";
 import { MEDIA_TYPES, removeMediaFile, saveUpload } from "../../../../../../lib/files";
+import { logEvent } from "../../../../../../lib/logs";
 import { canManageGroups, sender } from "../../../access";
 
 export const runtime = "nodejs";
@@ -27,6 +28,7 @@ export async function POST(request, { params }) {
     if (saved.error) return fail(saved.error, saved.status);
     const { previousPhoto } = await updateGroup(g.chatId, { photo: { file: saved.file } }, sender(g.user), new Map());
     await removeMediaFile(previousPhoto);
+    await logEvent({ type: "chat.group_update", request, user: g.user, message: `${g.user.name} mudou a foto de um grupo do chat`, meta: { chatId: g.chatId, photo: "changed", file: saved.file, size: saved.size } });
     return json({ ok: true }, 201);
   } catch (e) {
     if (saved?.file) await removeMediaFile(saved.file);
@@ -42,6 +44,7 @@ export async function DELETE(request, { params }) {
   try {
     const { previousPhoto } = await updateGroup(g.chatId, { photo: null }, sender(g.user), new Map());
     await removeMediaFile(previousPhoto);
+    await logEvent({ type: "chat.group_update", request, user: g.user, message: `${g.user.name} removeu a foto de um grupo do chat`, meta: { chatId: g.chatId, photo: "removed" } });
     return json({ ok: true });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

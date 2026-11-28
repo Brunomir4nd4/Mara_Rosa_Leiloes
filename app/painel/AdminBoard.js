@@ -6,6 +6,8 @@ import { isValidCpf, formatCpf } from "../../lib/cpf";
 import { ROLES, ROLE_INFO, canManageRole } from "../../lib/roles";
 import { lotTitle, resolutionLabel, summarize } from "../../lib/catalog";
 import Icon from "../_ui/Icon";
+import InfraPanel from "./InfraPanel";
+import AccessPanel from "./AccessPanel";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmtSize = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 / 1024).toFixed(1)} MB`);
@@ -13,7 +15,6 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_VIDEO = 1024 ** 3; // 1 GB (mesmo limite do servidor)
-const VERCEL_LIMIT = 4.5 * 1024 * 1024;
 
 const ROLE_ICONS = {
   TI: "M4 5h16v11H4zm-2 13h20v2H2zM9 9l-2 2 2 2m6-4 2 2-2 2",
@@ -27,6 +28,7 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
   const tabs = [
     { id: "users", label: "Usuários" },
     { id: "videos", label: "Vídeos do catálogo" },
+    ...(me.role === "TI" ? [{ id: "infra", label: "Infra e logs" }, { id: "access", label: "Cadastros e acessos" }] : []), // só TI
   ];
   const idx = tabs.findIndex((t) => t.id === tab);
   return (
@@ -39,9 +41,10 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
           </button>
         ))}
       </div>
-      {tab === "users"
-        ? <UsersPanel me={me} api={api} push={push} />
-        : <VideosPanel lots={lots} entries={entries} api={api} push={push} onLotChange={onLotChange} />}
+      {tab === "users" && <UsersPanel me={me} api={api} push={push} />}
+      {tab === "videos" && <VideosPanel lots={lots} entries={entries} api={api} push={push} onLotChange={onLotChange} />}
+      {tab === "infra" && me.role === "TI" && <InfraPanel api={api} push={push} />}
+      {tab === "access" && me.role === "TI" && <AccessPanel api={api} push={push} />}
     </div>
   );
 }
@@ -392,7 +395,7 @@ function uploadVideo(lotId, file, size, onProgress) {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor. Na Vercel, cada envio aceita até ~4,5 MB."));
+      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor."));
       else reject(new Error(data.error || "Falha no envio. Tente de novo."));
     };
     xhr.onerror = () => reject(new Error("Sem conexão. Verifique a internet e tente de novo."));
@@ -466,7 +469,6 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
         </div>
         <p className="vid-tip">
           Dica: grave na horizontal, em <b>1080p (Full HD)</b> ou mais, e envie em <b>MP4</b>. O arquivo é guardado como veio, sem perder qualidade.
-          <br /><span>Na Vercel cada envio aceita até ~{(VERCEL_LIMIT / 1024 / 1024).toFixed(1)} MB; vídeos maiores precisam de um storage externo (Vercel Blob/S3).</span>
         </p>
       </div>
 
