@@ -406,12 +406,12 @@ export default function PainelPage() {
 
   async function changeFarmCriador(farm, criadorId) {
     try {
-      const { farm: updated, linked } = await api(`/api/admin/farms/${farm.id}/criador`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criadorId }) });
+      const { farm: updated, changed } = await api(`/api/admin/farms/${farm.id}/criador`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criadorId }) });
       setFarms((l) => l.map((x) => (x.id === updated.id ? updated : x)));
-      if (linked && auctionId) api(`/api/admin/entries?auction=${auctionId}`).then(setEntries).catch(() => {});
+      if (changed && auctionId) api(`/api/admin/entries?auction=${auctionId}`).then(setEntries).catch(() => {});
       push(criadorId
-        ? { title: "Criador definido", message: `${updated.farmName} agora é de ${updated.criadorName}.${linked ? ` Os refugos da fazenda passaram para ele.` : ""}` }
-        : { type: "info", title: "Criador removido", message: `${updated.farmName} ficou sem criador. Nenhum criador vê os refugos dela agora.` });
+        ? { title: "Criador definido", message: `${updated.farmName} agora é de ${updated.criadorName}.${changed ? ` ${changed === 1 ? "1 refugo dos leilões em andamento passou" : `${changed} refugos dos leilões em andamento passaram`} para ele.` : ""}` }
+        : { type: "info", title: "Criador removido", message: `${updated.farmName} ficou sem criador. Os refugos dela nos leilões em andamento ficaram sem dono (só a equipe vê).` });
     } catch (e) {
       push({ type: "error", title: "Não foi possível definir o criador", message: e.message });
     }

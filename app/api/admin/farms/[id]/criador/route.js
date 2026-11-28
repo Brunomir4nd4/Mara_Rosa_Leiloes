@@ -7,7 +7,7 @@ import { getUser } from "../../../../../../lib/users";
 export const runtime = "nodejs";
 
 // Define o Criador dono da fazenda ({ criadorId }) ou remove ({ criadorId: null }). Só a equipe.
-// Os refugos da fazenda ainda sem dono passam a ser dele.
+// Os refugos da fazenda nos leilões em andamento passam para ele (ou ficam sem dono); finalizados não mudam.
 export async function PUT(request, { params }) {
   const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
@@ -27,7 +27,7 @@ export async function PUT(request, { params }) {
     await logEvent({
       type: "farm.criador", request, user,
       message: criador ? `${user.name} vinculou o Criador ${criador.name} à fazenda ${farmName}` : `${user.name} desvinculou o Criador da fazenda ${farmName}`,
-      meta: { farmId: id, farm: farmName, criadorId: criador?.id ?? null, criador: criador?.name ?? null, refugosLinked: result.linked },
+      meta: { farmId: id, farm: farmName, criadorId: criador?.id ?? null, criador: criador?.name ?? null, refugosMoved: result.changed },
     });
     return json(result);
   } catch (e) {

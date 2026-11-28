@@ -96,12 +96,12 @@ export default function RefugosBoard({ me, refugos }) {
                 {!isCriador && (
                   // Criador fixo: vem da fazenda do desembarque (não é editado aqui)
                   <div className={`rf-own${e.ownerId ? "" : " none"}`}>
-                    <span className="rf-own-av" aria-hidden="true">{e.ownerId ? (e.ownerName || "?").trim()[0].toUpperCase() : <Icon name="lock" size={16} />}</span>
+                    <span className="rf-own-av" aria-hidden="true">{e.ownerId ? ((e.ownerName || "").trim()[0] || "?").toUpperCase() : <Icon name="lock" size={16} />}</span>
                     <div className="rf-own-main">
                       <span className="rf-own-k">Criador</span>
                       <strong>{e.ownerId ? e.ownerName : "Sem criador"}</strong>
                       <span className="rf-own-badge"><Icon name="lock" size={12} />{e.ownerId ? "Só este Criador e a equipe veem" : "Só a equipe vê"}</span>
-                      <span className="rf-own-src">Definido pela fazenda no Desembarque · para mudar, altere o Criador na aba Fazenda</span>
+                      <span className="rf-own-src">Definido pela fazenda no Desembarque · para corrigir, troque o Criador da fazenda na aba Fazenda</span>
                     </div>
                   </div>
                 )}

@@ -40,7 +40,7 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 
 - A função é conferida no servidor a cada requisição: mudar a função ou desativar alguém vale na hora (desativar e trocar a senha de outra pessoa encerra as sessões dela).
 - Ninguém desativa o próprio usuário nem muda a própria função, e sempre fica pelo menos um TI ativo.
-- **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e o Criador fica **fixo** no refugo (a aba Refugos só mostra; para mudar, altere o Criador da fazenda na aba Fazenda — vale para refugos ainda sem dono de leilões em andamento); cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
+- **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e o Criador fica **fixo** no refugo (a aba Refugos só mostra; para corrigir, troque o Criador da fazenda na aba Fazenda — todos os refugos dela em leilões em andamento passam para o novo Criador; os de leilões finalizados não mudam); cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
 - Os vídeos do catálogo são enviados por lote em **Admin → Vídeos do catálogo** (MP4/WEBM/MOV, até 1 GB, sem recompressão).
 
 ### Leilões (vários, separados por data)

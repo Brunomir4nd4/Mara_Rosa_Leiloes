@@ -184,7 +184,7 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
             <FieldError id="farm-cnpj-err" message={show("cnpj")} />
           </div>
           <div className="fld wide">
-            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">(opcional — os refugos desta fazenda já saem vinculados a ele)</span></label>
+            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">(opcional — os refugos desta fazenda saem vinculados a ele; trocar depois corrige os dos leilões em andamento)</span></label>
             <Select id="farm-criador" value={form.criadorId} onChange={(v) => set("criadorId", v)} placeholder="Selecione o criador…"
               options={[{ value: "", label: "Sem criador", hint: "Pode definir depois na lista abaixo" }, ...criadores.map((c) => ({ value: c.id, label: c.name }))]} />
             {criadores.length === 0 && <p className="hint">Nenhum usuário Criador cadastrado. Crie em Admin → Usuários com a função Criador.</p>}
