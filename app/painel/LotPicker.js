@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { lotTitle } from "../../lib/catalog";
 import { PISTA_STATUS, STATUS_INFO } from "../../lib/pista";
 
@@ -13,6 +14,16 @@ export default function LotPicker({ rows, currentId, onPick }) {
   const [status, setStatus] = useState("ALL");
   const [active, setActive] = useState(0);
   const root = useRef(null);
+  const pop = useRef(null);
+  // celular: a lista abre como folha no rodapé da tela, fora do bloco da Pista (que prende a posição)
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width:760px)");
+    const on = () => setMobile(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const list = useRef(null);
   const search = useRef(null);
   const listId = useId();
@@ -29,10 +40,24 @@ export default function LotPicker({ rows, currentId, onPick }) {
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
+    const onDown = (e) => { if (!root.current?.contains(e.target) && !pop.current?.contains(e.target)) setOpen(false); };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
+
+  // celular: com a folha aberta, só a lista rola (a página de trás fica parada)
+  useEffect(() => {
+    if (!open || !mobile) return;
+    const html = document.documentElement;
+    const y = window.scrollY;
+    html.classList.add("lp-lock");
+    document.body.style.top = `-${y}px`;
+    return () => {
+      html.classList.remove("lp-lock");
+      document.body.style.top = "";
+      window.scrollTo(0, y);
+    };
+  }, [open, mobile]);
 
   useEffect(() => { setActive(0); }, [query, status]);
   useEffect(() => {
@@ -71,8 +96,14 @@ export default function LotPicker({ rows, currentId, onPick }) {
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>
       </button>
 
-      {open && (
-        <div className="lp-pop" role="dialog" aria-label="Escolher lote">
+      {open && (() => {
+        const sheet = (
+        <div className="lp-pop" role="dialog" aria-label="Escolher lote" ref={pop}>
+          {/* celular: a lista abre como uma folha na parte de baixo da tela */}
+          <div className="lp-sheet-head">
+            <strong>Escolher lote</strong>
+            <button type="button" className="lp-close" onClick={() => setOpen(false)} aria-label="Fechar">×</button>
+          </div>
           <div className="lp-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" /></svg>
             <input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}
@@ -104,7 +135,16 @@ export default function LotPicker({ rows, currentId, onPick }) {
           </ul>
           <p className="lp-help"><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> fechar</p>
         </div>
-      )}
+        );
+        if (!mobile) return sheet;
+        return createPortal(
+          <div className="pista ring-lot lp-portal">
+            <div className="lp-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
+            {sheet}
+          </div>,
+          document.querySelector(".dash") ?? document.body,
+        );
+      })()}
     </div>
   );
 }

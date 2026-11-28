@@ -4036,3 +4036,29 @@ html:has(.lt-ghost),html:has(.lt-ghost) *{cursor:grabbing!important}
 @media (max-width:760px){.lt-swap{bottom:calc(84px + env(safe-area-inset-bottom,0px));flex-direction:column;align-items:stretch}.lt-swap-btns .lt-swap-no,.lt-swap-btns .lt-swap-yes{flex:1}}
 .lt-swap:not(#_){left:0;right:0;margin:0 auto;transform:none}
 @media (max-width:760px){.lt-swap:not(#_){left:12px;right:12px;width:auto}}
+/* Pista: seletor de lotes no celular = folha de baixo, largura toda, lista rolando inteira */
+.lp-sheet-head,.lp-backdrop{display:none}
+@media (max-width:760px){
+ .lp-backdrop{display:block;position:fixed;inset:0;z-index:1190;background:rgba(0,0,0,.55);animation:fade .2s both}
+ .lp-pop:not(#_){position:fixed;z-index:1200;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;display:flex;flex-direction:column;
+  padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;border:0;border-top:3px solid var(--y);animation:lp-up .25s var(--ease) both}
+ .lp-sheet-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+ .lp-sheet-head strong{color:var(--w);font:800 18px var(--font-display),sans-serif;letter-spacing:.03em}
+ .dash .lp-pop button.lp-close:not(#_){display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:1px solid var(--ln2);border-radius:50%;background:var(--s1);color:var(--w);font:400 22px/1 var(--font-body),sans-serif;clip-path:none;transform:none;filter:none;box-shadow:none}
+ .lp-pop .lp-filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+ .lp-pop .lp-filters::-webkit-scrollbar{display:none}
+ .dash .pista .lp-pop .lp-f{flex:none}
+ .lp-pop .lp-list{flex:1;min-height:0;max-height:none}
+ .lp-pop .lp-list li{grid-template-columns:42px minmax(0,1fr);row-gap:4px}
+ .lp-pop .lp-list li .st{grid-column:2;justify-self:start;min-width:0}
+ .lp-pop .lp-txt strong,.lp-pop .lp-txt span{white-space:normal}
+ .lp-pop .lp-help{display:none}
+}
+@keyframes lp-up{from{transform:translateY(100%)}to{transform:none}}
+@media (max-width:760px){.lp-pop .lp-list li .lp-no{grid-row:1 / span 2;height:44px}}
+.lp-portal:not(#_){display:contents}
+/* folha de lotes aberta no celular: a página de trás não rola (body fixo na posição atual) */
+html.lp-lock{overflow:hidden;overscroll-behavior:none}
+html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+.lp-pop .lp-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.lp-backdrop{touch-action:none}
