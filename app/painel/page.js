@@ -474,7 +474,7 @@ export default function PainelPage() {
                 goToPista={can("pista") ? () => setActive("pista") : undefined} />
             )}
             {active === "refugos" && can("refugos") && (
-              <RefugosBoard me={me} refugos={refugos} onOwnerChange={(e) => setEntries((l) => l.map((x) => (x.id === e.id ? { ...x, ownerId: e.ownerId, ownerName: e.ownerName } : x)))} />
+              <RefugosBoard me={me} refugos={refugos} />
             )}
             {active === "vendas" && can("vendas") && <SalesBoard api={api} />}
             {active === "chat" && can("chat") && (

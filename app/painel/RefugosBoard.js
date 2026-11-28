@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Icon from "../_ui/Icon";
-import Select from "../_ui/Select";
 import MediaGallery from "./MediaGallery";
 import { CountUp } from "./Kpis";
 import { categoryLabel, categoryOf, label } from "../../lib/catalog";
@@ -10,51 +9,14 @@ import { categoryLabel, categoryOf, label } from "../../lib/catalog";
 const pad = (n) => String(n).padStart(2, "0");
 const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
-// Troca o Criador dono de um refugo (null = sem criador). Devolve o registro atualizado.
-async function saveOwner(entryId, ownerId) {
-  const res = await fetch(`/api/admin/entries/${entryId}/owner`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Não foi possível trocar o criador. Tente de novo.");
-  return data;
-}
-
 // Refugos (gado com problema). Informação sigilosa:
 // - Criador: vê só os refugos vinculados a ele.
-// - Equipe (TI, Administrativo, Curral): vê todos. O dono vem do Criador cadastrado na fazenda,
-//   e a equipe pode trocar o dono de cada refugo pelo select do cartão.
-export default function RefugosBoard({ me, refugos: fromProps, onOwnerChange }) {
+// - Equipe (TI, Administrativo, Curral): vê todos. O Criador (dono) é FIXO: vem da fazenda informada no
+//   Desembarque (Criador cadastrado na aba Fazenda) — aqui só aparece, não é editado.
+export default function RefugosBoard({ me, refugos }) {
   const isCriador = me.role === "CRIADOR";
   const [filter, setFilter] = useState("ALL");
   const [q, setQ] = useState("");
-  const [criadores, setCriadores] = useState([]);
-  const [owners, setOwners] = useState({}); // trocas feitas aqui: id do refugo → { ownerId, ownerName }
-  const [ownerErr, setOwnerErr] = useState({}); // id do refugo → mensagem de erro
-  const [saving, setSaving] = useState(null);
-
-  // lista de Criadores para o select (só a equipe tem acesso)
-  useEffect(() => {
-    if (isCriador) return;
-    fetch("/api/admin/criadores").then((r) => (r.ok ? r.json() : [])).then(setCriadores).catch(() => {});
-  }, [isCriador]);
-  // lista nova do servidor já traz as trocas: descarta as locais
-  useEffect(() => setOwners({}), [fromProps]);
-  const refugos = useMemo(() => fromProps.map((e) => (owners[e.id] ? { ...e, ...owners[e.id] } : e)), [fromProps, owners]);
-
-  async function changeOwner(e, ownerId) {
-    setSaving(e.id);
-    setOwnerErr((m) => ({ ...m, [e.id]: "" }));
-    try {
-      const updated = await saveOwner(e.id, ownerId);
-      setOwners((m) => ({ ...m, [e.id]: { ownerId: updated.ownerId ?? null, ownerName: updated.ownerName ?? null } }));
-      onOwnerChange?.({ ...e, ownerId: updated.ownerId ?? null, ownerName: updated.ownerName ?? null }); // Desembarque já mostra o novo dono
-    } catch (err) {
-      setOwnerErr((m) => ({ ...m, [e.id]: err.message }));
-    } finally {
-      setSaving(null);
-    }
-  }
 
   const heads = refugos.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const withMedia = refugos.filter((e) => (e.media ?? []).length).length;
@@ -132,21 +94,17 @@ export default function RefugosBoard({ me, refugos: fromProps, onOwnerChange }) 
                 {e.notes && <p className="rf-notes"><b>Observações:</b> {e.notes}</p>}
                 <MediaGallery entry={e} compact />
                 {!isCriador && (
-                  <div className={`rf-owner${e.ownerId ? " on" : ""}`} style={{ flexWrap: "wrap" }}>
-                    <Icon name="lock" size={14} />
-                    <span id={`rf-own-l-${e.id}`}>{e.ownerId
-                      ? <>Só <b>{e.ownerName}</b> (e a equipe) vê este refugo.</>
-                      : <>Sem criador — só a equipe vê este refugo.</>}</span>
-                    {/* no celular o select desce para a linha de baixo */}
-                    <div style={{ marginLeft: "auto", flex: "0 1 240px", minWidth: 200 }} aria-busy={saving === e.id}>
-                      <Select id={`rf-own-${e.id}`} value={e.ownerId ?? ""} ariaLabel={`Criador que pode ver o refugo de ${e.farm}`}
-                        onChange={(v) => { if (saving !== e.id && v !== (e.ownerId ?? "")) changeOwner(e, v || null); }}
-                        options={[{ value: "", label: "Sem criador" }, ...criadores.map((c) => ({ value: c.id, label: c.name })),
-                          ...(e.ownerId && !criadores.some((c) => c.id === e.ownerId) ? [{ value: e.ownerId, label: `${e.ownerName ?? "Criador"} (inativo)`, disabled: true }] : [])]} />
+                  // Criador fixo: vem da fazenda do desembarque (não é editado aqui)
+                  <div className={`rf-own${e.ownerId ? "" : " none"}`}>
+                    <span className="rf-own-av" aria-hidden="true">{e.ownerId ? (e.ownerName || "?").trim()[0].toUpperCase() : <Icon name="lock" size={16} />}</span>
+                    <div className="rf-own-main">
+                      <span className="rf-own-k">Criador</span>
+                      <strong>{e.ownerId ? e.ownerName : "Sem criador"}</strong>
+                      <span className="rf-own-badge"><Icon name="lock" size={12} />{e.ownerId ? "Só este Criador e a equipe veem" : "Só a equipe vê"}</span>
+                      <span className="rf-own-src">Definido pela fazenda no Desembarque · para mudar, altere o Criador na aba Fazenda</span>
                     </div>
                   </div>
                 )}
-                {!isCriador && ownerErr[e.id] && <p className="rf-notes" role="alert">{ownerErr[e.id]}</p>}
               </li>
             );
           })}

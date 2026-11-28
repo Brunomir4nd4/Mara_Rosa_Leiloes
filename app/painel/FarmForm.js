@@ -51,11 +51,12 @@ function FarmEditor({ farm, records, onSave, onCancel }) {
     setSaving(true);
     try { await onSave(farm, form); } catch (e2) { setErr(e2.message); setSaving(false); }
   }
-  const field = (k, label, props = {}) => (
+  // `mask` formata o valor ao digitar; não vai para o <input>
+  const field = (k, label, { mask, ...props } = {}) => (
     <div className={`fld${show(k) ? " has-err" : ""}`}>
       <label htmlFor={`fe-${k}-${farm.id}`}>{label}</label>
       <input id={`fe-${k}-${farm.id}`} value={form[k]} aria-invalid={show(k) ? "true" : "false"} {...props}
-        onChange={(e) => set(k, props.mask ? props.mask(e.target.value) : e.target.value)} />
+        onChange={(e) => set(k, mask ? mask(e.target.value) : e.target.value)} />
       <FieldError id={`fe-${k}-${farm.id}-err`} message={show(k)} />
     </div>
   );

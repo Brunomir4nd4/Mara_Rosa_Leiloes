@@ -40,7 +40,7 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 
 - A função é conferida no servidor a cada requisição: mudar a função ou desativar alguém vale na hora (desativar e trocar a senha de outra pessoa encerra as sessões dela).
 - Ninguém desativa o próprio usuário nem muda a própria função, e sempre fica pelo menos um TI ativo.
-- **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e a equipe pode trocar o Criador de um refugo pelo select do cartão na aba Refugos; cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
+- **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e o Criador fica **fixo** no refugo (a aba Refugos só mostra; para mudar, altere o Criador da fazenda na aba Fazenda — vale para refugos ainda sem dono de leilões em andamento); cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
 - Os vídeos do catálogo são enviados por lote em **Admin → Vídeos do catálogo** (MP4/WEBM/MOV, até 1 GB, sem recompressão).
 
 ### Leilões (vários, separados por data)
@@ -127,6 +127,8 @@ O desembarque guarda também o caminhão que trouxe o gado (motorista, modelo e 
 6. **Vendas** – relatório de vendas dos leilões (filtros e PDF). 7. **Finalizar** – no Desembarque, quando Pista e Retirada estiverem completas: o leilão vira só consulta.
 
 ## Dados (MongoDB)
+
+> **Transações:** as operações de leilão que mexem em vários documentos (finalizar, trocar/mudar número de lote, mudar a quantidade de lotes, vincular/desvincular, desembarque, resultado da pista e retiradas) rodam em **transação** do MongoDB. O **Atlas já é replica set** e suporta. Num MongoDB local *standalone* o sistema funciona, mas sem transação (avisa no log). Para ter o mesmo comportamento da produção no local, rode o MongoDB como replica set de um nó: `mongod --replSet rs0` (ou `replication: replSetName: rs0` no `mongod.cfg`) e, uma vez, `rs.initiate()` no `mongosh`.
 
 Coleções: `auctions` (leilões), `farms`, `entries` (desembarque), `lots` (com o resultado da pista; número único por leilão), `settings` (marcas de migração), `logs` (registro de eventos, 90 dias), `users` (equipe e clientes), `pickups` (retiradas), `sessions`, `login_attempts`, `signup_attempts` e o bucket GridFS `media` (fotos e vídeos).
 

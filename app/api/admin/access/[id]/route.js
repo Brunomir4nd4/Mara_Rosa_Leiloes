@@ -3,6 +3,8 @@ import { destroyUserSessions } from "../../../../../lib/auth";
 import { logEvent } from "../../../../../lib/logs";
 import { CLIENT_ROLE, TI_ONLY } from "../../../../../lib/roles";
 import { deleteClient, getUser, setClientActive } from "../../../../../lib/users";
+import { setAvatar } from "../../../../../lib/profiles";
+import { removeMediaFile } from "../../../../../lib/files";
 
 export const runtime = "nodejs";
 
@@ -25,9 +27,13 @@ export async function POST(request, { params }) {
 
     // excluir: libera o CPF (ex.: alguém cadastrou o CPF de outra pessoa). Encerra as sessões antes.
     if (action === "delete") {
-      await destroyUserSessions(target.cpf);
+      // ordem: 1) apaga o cadastro (login deixa de funcionar); 2) encerra as sessões; 3) apaga a foto (ligada ao CPF).
+      // Assim nenhuma sessão criada no meio do caminho sobrevive para uma conta nova com o mesmo CPF.
       const removed = await deleteClient(id);
       if (!removed) return fail("Cliente não encontrado.", 404);
+      await destroyUserSessions(target.cpf);
+      const oldAvatar = await setAvatar(target.cpf, null).catch(() => null);
+      if (oldAvatar?.file) await removeMediaFile(oldAvatar.file);
       await logEvent({ type: "user.delete", level: "warn", request, user: actor, message: `${actor.name} excluiu o cliente ${target.name}`, meta });
       return json({ ok: true, id: meta.targetId, deleted: true });
     }

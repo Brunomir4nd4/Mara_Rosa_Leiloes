@@ -4062,3 +4062,21 @@ html.lp-lock{overflow:hidden;overscroll-behavior:none}
 html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .lp-pop .lp-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .lp-backdrop{touch-action:none}
+.rf-owner-src{display:block;margin-top:2px;color:var(--mut);font-size:12px;font-weight:400}
+/* Refugos: Criador fixo (cartãozinho de quem pode ver o refugo) */
+.rf-own{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid var(--ln1);border-radius:12px;background:linear-gradient(135deg,rgba(var(--y-rgb),.08),transparent 60%),var(--s1)}
+.rf-own.none{background:var(--s1);border-style:dashed}
+.rf-own-av{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--y);color:var(--k);font:800 18px var(--font-display),sans-serif}
+.rf-own.none .rf-own-av{background:var(--s3);color:var(--mut)}
+.rf-own-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rf-own-k{color:var(--y-ink);font:800 10.5px var(--font-display),sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.rf-own.none .rf-own-k{color:var(--mut)}
+.rf-own-main strong{color:var(--w);font:800 17px var(--font-display),sans-serif;letter-spacing:.02em;overflow-wrap:anywhere}
+.rf-own-src{color:var(--mut);font-size:12px;line-height:1.35}
+.rf-own-badge{display:inline-flex;align-items:center;gap:6px;flex:none;padding:5px 10px;border-radius:999px;background:rgba(var(--y-rgb),.14);color:var(--y-ink);font:700 11.5px var(--font-body),sans-serif;white-space:nowrap}
+.rf-own.none .rf-own-badge{background:var(--s3);color:var(--txt2)}
+@media (max-width:620px){.rf-own{flex-wrap:wrap}.rf-own-badge{margin-left:52px}}
+.rf-own{align-items:flex-start}
+.rf-own-av{margin-top:2px}
+.rf-own-main .rf-own-badge{align-self:flex-start;margin:6px 0 4px}
+@media (max-width:620px){.rf-own{flex-wrap:nowrap}}
