@@ -4000,3 +4000,39 @@ html.as-full,html.as-full body{overflow:hidden}
 .dash .farm-edit button.fe-cancel:not(#_){border:1px solid var(--ln2);background:var(--s1);color:var(--w)}
 .dash .farm-edit button.fe-save:not(#_){border:0;background:var(--y);color:var(--k)}
 @media (max-width:520px){.farm-edit-grid{grid-template-columns:1fr}}
+/* Lotes: arrastar um lote para outro número */
+.dash .lots .lt[draggable="true"]{cursor:grab}
+.dash .lots .lt.is-drag{opacity:.45;cursor:grabbing}
+.dash .lots .lt.is-over{outline:3px dashed var(--y);outline-offset:3px;transform:scale(1.03)}
+.dash .lots .lt.is-free.is-over{background:rgba(var(--y-rgb),.12)}
+.ld-move{margin:0 0 16px;padding:12px;border:1px dashed var(--ln2);border-radius:10px;background:var(--s1)}
+.ld-move label{display:block;margin:0 0 6px;color:var(--y-ink);font:800 11px var(--font-display),sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.ld-move-row{display:flex;gap:8px}
+.dash .ld-move select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--ln2);border-radius:8px;background:var(--s2);color:var(--w);font:500 14px var(--font-body),sans-serif}
+.dash .ld-move button.ld-move-btn:not(#_){width:auto;min-height:0;height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--y);color:var(--k);font:800 13px var(--font-display),sans-serif;letter-spacing:.04em;clip-path:none;transform:none;filter:none;box-shadow:none}
+.dash .ld-move button.ld-move-btn:not(#_):disabled{background:var(--s3);color:var(--mut)}
+.ld-move-hint{margin:8px 0 0;color:var(--mut);font-size:12px;line-height:1.4}
+/* catálogo: cartão do lote sem o degradê colorido parado no fundo (o brilho só passa no hover) */
+.cat .card-btn::after{opacity:0;transition:background-position .9s var(--ease),opacity .3s}
+.cat .card-btn:hover::after,.cat .card-btn:focus-visible::after{opacity:1}
+/* catálogo: cartão sem nenhum fundo colorido (nem parado, nem no hover/foco) — só sobe um pouco e ganha borda */
+.cat .card-btn::after{display:none}
+.cat .card-btn:hover:not(:disabled),.cat .card-btn:focus-visible{background:var(--s1)}
+.cat .card-btn:hover,.cat .card-btn:focus-visible{box-shadow:0 18px 34px -22px rgba(0,0,0,.45)}
+[data-theme="light"] .cat .card-btn:hover,[data-theme="light"] .cat .card-btn:focus-visible{box-shadow:0 18px 34px -24px rgba(0,0,0,.3)}
+/* arraste próprio de lotes (mouse e toque) */
+.dash .lots .lt[data-drag="1"]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.lt-ghost{position:fixed;z-index:2000;transform:translate(14px,-130%);padding:8px 12px;border-radius:10px;background:var(--y);color:var(--k);font:800 14px var(--font-display),sans-serif;letter-spacing:.04em;white-space:nowrap;pointer-events:none;box-shadow:0 12px 28px -10px rgba(0,0,0,.6)}
+html:has(.lt-ghost),html:has(.lt-ghost) *{cursor:grabbing!important}
+/* confirmação da troca de lotes (rodapé fixo, dentro do app — sem janela do navegador) */
+.lt-swap{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1500;display:flex;align-items:center;gap:16px;width:min(620px,calc(100vw - 24px));padding:14px 16px;border:1px solid var(--ln2);border-left:4px solid var(--y);border-radius:14px;background:var(--s1);box-shadow:0 24px 50px -16px rgba(0,0,0,.6);animation:rise .2s var(--ease) both}
+.lt-swap-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lt-swap-txt strong{color:var(--w);font:800 16px var(--font-display),sans-serif;letter-spacing:.02em}
+.lt-swap-txt span{color:var(--mut);font-size:13px;line-height:1.35}
+.lt-swap-btns{display:flex;gap:8px;flex:none}
+.dash .lt-swap button:not(#_){width:auto;min-height:0;padding:10px 16px;border-radius:10px;font:800 13px var(--font-display),sans-serif;letter-spacing:.04em;clip-path:none;transform:none;filter:none;box-shadow:none}
+.dash .lt-swap button.lt-swap-no:not(#_){border:1px solid var(--ln2);background:var(--s2);color:var(--w)}
+.dash .lt-swap button.lt-swap-yes:not(#_){border:0;background:var(--y);color:var(--k)}
+@media (max-width:760px){.lt-swap{bottom:calc(84px + env(safe-area-inset-bottom,0px));flex-direction:column;align-items:stretch}.lt-swap-btns .lt-swap-no,.lt-swap-btns .lt-swap-yes{flex:1}}
+.lt-swap:not(#_){left:0;right:0;margin:0 auto;transform:none}
+@media (max-width:760px){.lt-swap:not(#_){left:12px;right:12px;width:auto}}

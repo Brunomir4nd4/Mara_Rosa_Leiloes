@@ -250,6 +250,22 @@ export default function PainelPage() {
     }
   }
 
+  // Arrastar lote no quadro: muda só o número (destino ocupado = os dois trocam de número)
+  async function moveLot(lot, to) {
+    try {
+      const r = await post(`/api/admin/lots/${lot.id}/move`, { to });
+      const byId = new Map(r.lots.map((l) => [l.id, l]));
+      setLots((l) => l.map((x) => byId.get(x.id) ?? x));
+      if (can("pickup")) api(`/api/admin/pickups?auction=${auctionId}`).then(setPickups).catch(() => {});
+      push(r.swapped
+        ? { title: `Lotes ${pad(r.swapped.from)} e ${pad(r.swapped.to)} trocados`, message: "Só os números mudaram." }
+        : { title: `Lote ${pad(lot.lot)} agora é o ${pad(to)}`, message: "Só o número mudou." });
+    } catch (e) {
+      push({ type: "error", title: "Não foi possível mudar o número", message: e.message });
+      throw e;
+    }
+  }
+
   // delta > 0 adiciona lotes no final do quadro; delta < 0 remove lotes disponíveis do final
   async function resizeLots(delta) {
     const c = await post("/api/admin/lots/capacity", { ...(delta > 0 ? { add: delta } : { remove: -delta }), auctionId });
@@ -450,7 +466,7 @@ export default function PainelPage() {
             {active === "cattle" && <CattleForm records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
             {active === "lots" && (
               <LotsBoard lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
-                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"}
+                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} onMove={moveLot}
                 goToDesembarque={() => setActive("cattle")} />
             )}
             {active === "pickup" && (
