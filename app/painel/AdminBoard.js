@@ -15,7 +15,6 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_VIDEO = 1024 ** 3; // 1 GB (mesmo limite do servidor)
-const VERCEL_LIMIT = 4.5 * 1024 * 1024;
 
 const ROLE_ICONS = {
   TI: "M4 5h16v11H4zm-2 13h20v2H2zM9 9l-2 2 2 2m6-4 2 2-2 2",
@@ -396,7 +395,7 @@ function uploadVideo(lotId, file, size, onProgress) {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor. Na Vercel, cada envio aceita até ~4,5 MB."));
+      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor."));
       else reject(new Error(data.error || "Falha no envio. Tente de novo."));
     };
     xhr.onerror = () => reject(new Error("Sem conexão. Verifique a internet e tente de novo."));
@@ -470,7 +469,6 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
         </div>
         <p className="vid-tip">
           Dica: grave na horizontal, em <b>1080p (Full HD)</b> ou mais, e envie em <b>MP4</b>. O arquivo é guardado como veio, sem perder qualidade.
-          <br /><span>Na Vercel cada envio aceita até ~{(VERCEL_LIMIT / 1024 / 1024).toFixed(1)} MB; vídeos maiores precisam de um storage externo (Vercel Blob/S3).</span>
         </p>
       </div>
 
