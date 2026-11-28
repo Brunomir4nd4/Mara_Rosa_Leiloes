@@ -3979,3 +3979,24 @@ html.as-full,html.as-full body{overflow:hidden}
 /* Retirada: formulário e "Retiradas deste lote" formam um bloco só (sem sombra de cartão no formulário) */
 .dash form.rt-form:not(#_){box-shadow:none;border:0;background:none}
 .dash .rt-detail .rt-hist-lot:not(#_){margin:4px 0 0;padding-top:16px;border-top:1px solid var(--ln1)}
+/* Fazendas: editar o cadastro no próprio cartão */
+.farm-card header{flex-direction:row!important;align-items:flex-start;justify-content:space-between;gap:10px}
+.farm-card-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.farm-card-t strong{font:800 18px var(--font-display),sans-serif;letter-spacing:.02em;color:var(--w);overflow-wrap:anywhere}
+.farm-card-t span{color:var(--mut);font-size:13px}
+.dash .farm-card button.farm-card-edit:not(#_){display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;min-height:0;padding:7px 12px;border:1px solid var(--ln2);border-radius:8px;background:var(--s1);color:var(--txt2);font:800 12px var(--font-display),sans-serif;letter-spacing:.06em;clip-path:none;transform:none;filter:none;box-shadow:none}
+.dash .farm-card button.farm-card-edit:not(#_):hover{border-color:var(--y-ink);color:var(--y-ink)}
+.farm-card-edit svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.farm-card.editing{border-left-color:var(--y-ink);box-shadow:0 0 0 3px rgba(var(--y-rgb),.14)}
+.dash form.farm-edit:not(#_){max-width:none;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none}
+.dash form.farm-edit:not(#_)::before{display:none}
+.farm-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.dash .farm-edit .fld:not(#_){margin:0}
+.dash .farm-edit .fld label:not(#_){font-size:13px;margin-bottom:5px}
+.dash .farm-edit .fld input:not(#_){height:42px;font-size:15px}
+.farm-edit-note{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:rgba(var(--y-rgb),.08);color:var(--txt2);font-size:12.5px;line-height:1.45}
+.farm-edit-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.dash .farm-edit button.fe-cancel:not(#_),.dash .farm-edit button.fe-save:not(#_){width:auto;min-height:0;padding:10px 16px;border-radius:10px;font:800 13px var(--font-display),sans-serif;letter-spacing:.04em;clip-path:none;transform:none;filter:none;box-shadow:none}
+.dash .farm-edit button.fe-cancel:not(#_){border:1px solid var(--ln2);background:var(--s1);color:var(--w)}
+.dash .farm-edit button.fe-save:not(#_){border:0;background:var(--y);color:var(--k)}
+@media (max-width:520px){.farm-edit-grid{grid-template-columns:1fr}}

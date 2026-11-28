@@ -375,6 +375,19 @@ export default function PainelPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, me]);
 
+  // Editar cadastro da fazenda: leilões finalizados ficam com o cadastro antigo
+  async function editFarm(farm, data) {
+    const r = await api(`/api/admin/farms/${farm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    setFarms((l) => l.map((x) => (x.id === r.farm.id ? r.farm : x)));
+    if (r.renamed && auctionId) await loadAuction(auctionId).catch(() => {});
+    push({
+      title: "Fazenda atualizada",
+      message: r.renamed
+        ? `Agora é "${r.farm.farmName}" nos leilões em andamento.${r.keptFinished ? ` ${r.keptFinished === 1 ? "1 leilão finalizado mantém" : `${r.keptFinished} leilões finalizados mantêm`} o nome antigo.` : ""}`
+        : "Os leilões finalizados mantêm o cadastro de quando foram finalizados.",
+    });
+  }
+
   async function changeFarmCriador(farm, criadorId) {
     try {
       const { farm: updated, linked } = await api(`/api/admin/farms/${farm.id}/criador`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criadorId }) });
@@ -433,7 +446,7 @@ export default function PainelPage() {
           <div className="skel" aria-busy="true" aria-label="Carregando"><i /><i /><i /></div>
         ) : (
           <>
-            {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} />}
+            {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} onEdit={editFarm} />}
             {active === "cattle" && <CattleForm records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
             {active === "lots" && (
               <LotsBoard lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}

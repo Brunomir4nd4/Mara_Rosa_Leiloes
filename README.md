@@ -113,7 +113,7 @@ O botão do emblema no canto do painel abre o assistente: perguntas prontas e pe
 
 ## Fluxo do painel
 
-1. **Fazenda** – cadastra a fazenda e o titular.
+1. **Fazenda** – cadastra a fazenda e o titular. O cadastro pode ser **editado** no cartão da fazenda (`PUT /api/admin/farms/:id`): a mudança vale para os leilões em andamento (se o nome mudar, desembarque, lotes e retiradas deles passam a usar o novo), e os **leilões finalizados continuam com o cadastro de quando foram finalizados** (nome antigo nos registros e uma cópia do cadastro das fazendas guardada no leilão, `farmsSnapshot`).
 0. **Leilão** – no Desembarque, TI ou Administrativo cria o leilão (nome, data, quantidade de lotes). Todas as etapas abaixo são do leilão escolhido na barra do topo.
 2. **Desembarque** – registra o gado que chegou de cada fazenda (sem número de lote), no leilão em andamento escolhido. A categoria (bezerros, garrotes, novilhas…) é calculada pelo sexo + idade.
 3. **Lotes** – quadro de lotes do leilão (40 por padrão, ajustável no painel até 500; cada leilão começa do lote 1). Clique em um lote disponível, escolha a fazenda e marque os registros do desembarque dela. Só lotes vinculados aparecem no catálogo público.
