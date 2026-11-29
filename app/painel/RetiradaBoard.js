@@ -9,6 +9,7 @@ import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
+import { useConfirm } from "./confirm";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
@@ -185,6 +186,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const confirmLeave = useConfirmLeave();
+  const confirm = useConfirm();
   // trocar de lote com a retirada começada: pergunta antes de descartar
   const choose = async (id) => { if (id !== selected && (await confirmLeave())) setSelected(id); };
 
@@ -221,7 +223,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   const currentPickups = current ? pickups.filter((p) => p.lotId === current.lot.id) : [];
 
   async function remove(p) {
-    if (!window.confirm(`Desfazer a retirada de ${p.quantity} cabeças do lote ${pad(p.lot)}? O saldo volta para o lote.`)) return;
+    if (!(await confirm({ title: `Desfazer a retirada de ${p.quantity} cabeças do lote ${pad(p.lot)}?`, message: "O saldo volta para o lote.", confirmLabel: "Desfazer retirada" }))) return;
     await onRemove(p);
   }
 

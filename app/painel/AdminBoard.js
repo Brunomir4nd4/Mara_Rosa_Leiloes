@@ -9,6 +9,7 @@ import Icon from "../_ui/Icon";
 import InfraPanel from "./InfraPanel";
 import AccessPanel from "./AccessPanel";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
+import { useConfirm } from "./confirm";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmtSize = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 / 1024).toFixed(1)} MB`);
@@ -133,6 +134,7 @@ function validateUser(form, { requirePassword }) {
 }
 
 function UsersPanel({ me, api, push }) {
+  const confirm = useConfirm();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState("");
   const [form, setForm] = useState(EMPTY);
@@ -198,8 +200,8 @@ function UsersPanel({ me, api, push }) {
     }
   }
 
-  function toggleActive(u) {
-    if (u.active && !window.confirm(`Desativar ${u.name}? A pessoa sai do painel na hora e não consegue mais entrar.`)) return;
+  async function toggleActive(u) {
+    if (u.active && !(await confirm({ title: `Desativar ${u.name}?`, message: "A pessoa sai do painel na hora e não consegue mais entrar.", confirmLabel: "Desativar" }))) return;
     patch(u, { active: !u.active }, (x) => (x.active
       ? { title: "Usuário reativado", message: `${x.name} pode entrar de novo.` }
       : { type: "info", title: "Usuário desativado", message: `${x.name} não tem mais acesso ao painel.` })).catch(() => {});
@@ -413,6 +415,7 @@ function uploadVideo(lotId, file, size, onProgress) {
 }
 
 function VideosPanel({ lots, entries, api, push, onLotChange }) {
+  const confirm = useConfirm();
   const [filter, setFilter] = useState("ALL");
   const [q, setQ] = useState("");
   const [progress, setProgress] = useState({}); // lotId → %
@@ -433,7 +436,7 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
     const l = row.lot;
     if (!VIDEO_TYPES.includes(file.type)) return push({ type: "error", title: "Formato não aceito", message: "Envie MP4 (recomendado), WEBM ou MOV." });
     if (file.size > MAX_VIDEO) return push({ type: "error", title: "Vídeo muito grande", message: "O limite é 1 GB por vídeo." });
-    if (l.video && !window.confirm(`O lote ${pad(l.lot)} já tem vídeo. Trocar pelo novo arquivo?`)) return;
+    if (l.video && !(await confirm({ tone: "warn", title: `Trocar o vídeo do lote ${pad(l.lot)}?`, message: "Este lote já tem vídeo. O vídeo atual é substituído pelo novo arquivo.", confirmLabel: "Trocar vídeo" }))) return;
     const size = await readVideoSize(file);
     setProgress((p) => ({ ...p, [l.id]: 0 }));
     try {
@@ -450,7 +453,7 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
 
   async function remove(row) {
     const l = row.lot;
-    if (!window.confirm(`Remover o vídeo do lote ${pad(l.lot)}? Ele some do catálogo.`)) return;
+    if (!(await confirm({ title: `Remover o vídeo do lote ${pad(l.lot)}?`, message: "Ele some do catálogo.", confirmLabel: "Remover vídeo" }))) return;
     try {
       const updated = await api(`/api/admin/lots/${l.id}/video`, { method: "DELETE" });
       onLotChange(updated);

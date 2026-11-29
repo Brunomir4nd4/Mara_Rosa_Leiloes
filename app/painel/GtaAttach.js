@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 import { GTA_FILE_TYPES, GTA_MAX, GTA_MAX_BYTES, normalizeGta } from "../../lib/transport";
 import Icon from "../_ui/Icon";
+import { useConfirm } from "./confirm";
 
 export const ACCEPT_GTA = Object.keys(GTA_FILE_TYPES).join(",");
 export const gtaUrl = (gta) => `/api/admin/media/${encodeURIComponent(gta.file)}`;
@@ -89,6 +90,7 @@ export function GtaFilePicker({ id, file, onChange }) {
 
 /* Selo da GTA num registro já salvo: número + link do anexo + anexar/trocar/remover (quando editável) */
 export function GtaBadge({ record, kind, editable = false, onChange, compact = false }) {
+  const confirm = useConfirm();
   const gta = record.gta ?? null;
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +103,7 @@ export function GtaBadge({ record, kind, editable = false, onChange, compact = f
     try { onChange?.(await uploadGta(kind, record.id, file)); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   async function remove() {
-    if (!window.confirm("Remover o anexo da GTA? O número continua registrado.")) return;
+    if (!(await confirm({ title: "Remover o anexo da GTA?", message: "O número da GTA continua registrado.", confirmLabel: "Remover anexo" }))) return;
     setBusy(true); setError("");
     try { onChange?.(await removeGta(kind, record.id)); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }

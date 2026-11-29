@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { maskPhone } from "../../lib/phone";
 import Icon from "../_ui/Icon";
+import { useConfirm } from "./confirm";
 
 // Cadastros e acessos (só TI): clientes que se cadastraram pelo site e quem está usando o sistema agora.
 const TZ = "America/Sao_Paulo";
@@ -40,6 +41,7 @@ function device(ua) {
 }
 
 export default function AccessPanel({ api, push }) {
+  const confirm = useConfirm();
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
@@ -72,13 +74,11 @@ export default function AccessPanel({ api, push }) {
 
   async function act(c, action) {
     const ask = {
-      deactivate: `Desativar ${c.name}? A pessoa sai do site na hora e não consegue mais entrar até ser reativada.`,
-      end_sessions: `Encerrar as sessões de ${c.name}? A pessoa precisa entrar de novo com CPF e senha.`,
-      delete: `Excluir o cadastro de ${c.name}?
-
-O CPF fica livre de novo (para o dono verdadeiro se cadastrar ou para a equipe criar um usuário). Isso não pode ser desfeito.`,
+      deactivate: { title: `Desativar ${c.name}?`, message: "A pessoa sai do site na hora e não consegue mais entrar até ser reativada.", confirmLabel: "Desativar" },
+      end_sessions: { tone: "warn", title: `Encerrar as sessões de ${c.name}?`, message: "A pessoa precisa entrar de novo com CPF e senha.", confirmLabel: "Encerrar sessões" },
+      delete: { title: `Excluir o cadastro de ${c.name}?`, message: "O CPF fica livre de novo (para o dono verdadeiro se cadastrar ou para a equipe criar um usuário). Isso não pode ser desfeito.", confirmLabel: "Excluir cadastro" },
     }[action];
-    if (ask && !window.confirm(ask)) return;
+    if (ask && !(await confirm(ask))) return;
     setBusy((b) => ({ ...b, [c.id]: action }));
     try {
       const r = await apiRef.current(`/api/admin/access/${c.id}`, {
