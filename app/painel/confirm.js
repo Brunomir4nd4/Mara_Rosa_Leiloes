@@ -36,10 +36,11 @@ function ConfirmDialog({ ask, onAnswer }) {
     if (ask && d && !d.open) d.showModal();
     if (!ask && d?.open) d.close();
   }, [ask]);
-  // Esc e clique fora contam como "cancelar"
+  // Esc e clique fora contam como "cancelar". O evento close chega um pouco depois de fechar: se nesse meio-tempo
+  // outra confirmação já reabriu o alerta, ele é ignorado (não cancela a nova pergunta).
   return (
     <dialog ref={ref} className={`confirm${ask?.tone === "warn" ? " warn" : ""}`} aria-labelledby="cf-dlg-title" aria-describedby="cf-dlg-text"
-      onClose={() => onAnswer(false)} onClick={(e) => e.target === ref.current && onAnswer(false)}>
+      onClose={() => { if (!ref.current?.open) onAnswer(false); }} onClick={(e) => e.target === ref.current && onAnswer(false)}>
       {ask && (
         <>
           <span className="cf-ico" aria-hidden="true">!</span>
