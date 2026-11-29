@@ -9,6 +9,7 @@ import MediaGallery from "./MediaGallery";
 import { GtaBadge } from "./GtaAttach";
 import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
+import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => n.toLocaleString("pt-BR");
@@ -61,6 +62,8 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
+  // alterações não salvas: a fazenda escolhida (e os registros marcados) ainda não vinculados
+  useUnsavedChanges(Boolean(farm) || saving, `o vínculo do lote ${pad(lot)}`);
 
   const pool = kind === "REFUGO" ? refugo : normal;
   const farmOptions = farms.map((f) => {
@@ -475,6 +478,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
     };
   }, []);
   const [selected, setSelected] = useState(null);
+  const confirmLeave = useConfirmLeave();
   const [status, setStatus] = useState("ALL");
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -546,7 +550,9 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
     try { await moveTo(swapAsk.rec, swapAsk.to, true); } catch {} finally { setSwapping(false); setSwapAsk(null); }
   }
 
-  function select(n) {
+  // trocar de lote ou fechar o detalhe com um vínculo começado: pergunta antes de descartar
+  async function select(n) {
+    if (n !== selected && !(await confirmLeave())) return;
     setSelected(n);
     if (window.matchMedia("(max-width: 1100px)").matches) {
       setTimeout(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -724,7 +730,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
               <header className={`dh ${selRec ? "linked" : "free"}`}>
                 <span className="dh-no"><small>Lote</small>{pad(selected)}</span>
                 <span className="dh-status">{selRec ? "Vinculado" : "Disponível"}</span>
-                <button type="button" className="dh-close" onClick={() => setSelected(null)} aria-label="Fechar detalhe"><Icon name="x" /></button>
+                <button type="button" className="dh-close" onClick={async () => { if (await confirmLeave()) setSelected(null); }} aria-label="Fechar detalhe"><Icon name="x" /></button>
               </header>
               {selRec ? (
                 <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} locked={locked}

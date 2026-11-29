@@ -10,6 +10,7 @@ import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
+import { useUnsavedChanges } from "./unsaved";
 
 // arrivedAt começa com a hora atual e segue o relógio até o usuário alterar (dateEdited)
 const EMPTY = { kind: "NORMAL", farm: "", arrivedAt: "", dateEdited: false, quantity: "", sexType: "", ageMonths: "", breed: "", quality: "", reason: "", notes: "", ownerId: "", driver: "", truckModel: "", plate: "", gta: "" };
@@ -92,6 +93,13 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   const [gallery, setGallery] = useState(null); // id do registro com a galeria aberta
   const fileInput = useRef(null);
   const galleryRef = useRef(null);
+  // motorista, modelo e placa que ficaram do registro anterior (não contam como "começou a preencher")
+  const keptTruck = useRef({});
+
+  // alterações não salvas: a data automática e o tipo (Normal/Refugo) sozinhos não contam;
+  // enquanto os anexos são enviados, sair também perde o envio
+  const changed = Object.keys(EMPTY).some((k) => !["kind", "arrivedAt", "dateEdited"].includes(k) && form[k] !== (keptTruck.current[k] ?? EMPTY[k]));
+  useUnsavedChanges(!locked && (changed || form.dateEdited || files.length > 0 || Boolean(gtaFile) || saving), "o registro do desembarque");
 
   const refugo = form.kind === "REFUGO";
   const errors = validate(form);
@@ -146,6 +154,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
       // a GTA é de cada viagem: o número e o anexo não passam para o próximo registro
       const pending = refugo ? files : [];
       const pendingGta = gtaFile;
+      keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
       setGtaFile(null);
@@ -315,7 +324,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                   </button>
                 )}
                 {(form.driver || form.truckModel || form.plate || form.gta) && (
-                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" }))}>Limpar</button>
+                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
                 )}
               </div>
             </div>

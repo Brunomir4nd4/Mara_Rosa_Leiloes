@@ -19,6 +19,7 @@ import SalesBoard from "./SalesBoard";
 import AuctionBar from "./AuctionBar";
 import { OPEN_CHAT_EVENT, notifyNew } from "./chatNotify";
 import { Toasts, useToasts } from "./Toasts";
+import { UnsavedContext, useUnsavedGuard } from "./unsaved";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl } from "../../lib/pista";
 
@@ -74,21 +75,14 @@ export default function PainelPage() {
   const { toasts, push, dismiss } = useToasts();
   const theme = useTheme();
 
-  // Pista com alterações não salvas: confirma antes de trocar de aba, sair ou fechar a página
-  const pistaDirty = useRef(false);
-  const confirmLeavePista = () =>
-    !pistaDirty.current || window.confirm("Há alterações não salvas no lote da Pista. Sair mesmo assim e perder o que foi digitado?");
-  function goTo(id) {
+  // Formulários com alterações não salvas: pergunta antes de trocar de aba ou de leilão, sair ou fechar a página
+  const unsaved = useUnsavedGuard();
+  const { confirmLeave } = unsaved;
+  async function goTo(id) {
     if (id === active) return;
-    if (active === "pista" && !confirmLeavePista()) return;
-    pistaDirty.current = false;
+    if (!(await confirmLeave())) return;
     setActive(id);
   }
-  useEffect(() => {
-    const warn = (e) => { if (pistaDirty.current) { e.preventDefault(); e.returnValue = ""; } };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
 
   // Efeitos: luz que segue o mouse nos cartões e ondulação ao clicar nos botões
   useEffect(() => {
@@ -181,15 +175,16 @@ export default function PainelPage() {
       who?.tabs.includes("pickup") ? api(`/api/admin/pickups${q}`) : []]);
     setEntries(e); setLots(l); setCapacity(c); setPickups(p);
   }
+  // devolve true se o leilão foi aberto (false: a pessoa preferiu continuar editando ou deu erro)
   async function chooseAuction(id) {
-    if (id === auctionId) return;
-    if (active === "pista" && !confirmLeavePista()) return;
-    pistaDirty.current = false;
+    if (id === auctionId) return true;
+    if (!(await confirmLeave())) return false;
     setAuctionLoading(true);
     try {
       await loadAuction(id);
       setAuctionId(id);
       try { localStorage.setItem("painel:leilao", id); } catch {}
+      return true;
     } catch (e) {
       push({ type: "error", title: "Não foi possível abrir o leilão", message: e.message });
     } finally {
@@ -202,7 +197,7 @@ export default function PainelPage() {
       ? await api(`/api/admin/auctions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
       : await post("/api/admin/auctions", data);
     await reloadAuctions();
-    if (!id) await chooseAuction(a.id);
+    if (!id) return { ...a, opened: await chooseAuction(a.id) };
     return a;
   }
   const auction = auctions.find((a) => a.id === auctionId) ?? null;
@@ -325,8 +320,7 @@ export default function PainelPage() {
   }
 
   async function logout() {
-    if (active === "pista" && !confirmLeavePista()) return;
-    pistaDirty.current = false;
+    if (!(await confirmLeave())) return;
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
     router.refresh();
@@ -354,7 +348,11 @@ export default function PainelPage() {
 
   // clique numa notificação: abre a conversa no Chat
   useEffect(() => {
-    const open = (e) => { setActive("chat"); setChatOpen({ id: e.detail, at: Date.now() }); };
+    const open = async (e) => {
+      if (!(await confirmLeave())) return;
+      setActive("chat");
+      setChatOpen({ id: e.detail, at: Date.now() });
+    };
     window.addEventListener(OPEN_CHAT_EVENT, open);
     return () => window.removeEventListener(OPEN_CHAT_EVENT, open);
   }, []);
@@ -420,6 +418,7 @@ export default function PainelPage() {
   const updateLot = (lot) => setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
 
   return (
+    <UnsavedContext.Provider value={unsaved.value}>
     <div className="dash">
       <aside className="side">
         <BrandLogo className="dlogo" />
@@ -463,15 +462,16 @@ export default function PainelPage() {
         ) : (
           <>
             {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} onEdit={editFarm} />}
-            {active === "cattle" && <CattleForm records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
+            {/* key = leilão: ao trocar de leilão (já confirmado), os formulários começam vazios no leilão novo */}
+            {active === "cattle" && <CattleForm key={auctionId} records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
             {active === "lots" && (
-              <LotsBoard lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
+              <LotsBoard key={auctionId} lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
                 onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} onMove={moveLot}
-                goToDesembarque={() => setActive("cattle")} />
+                goToDesembarque={() => goTo("cattle")} />
             )}
             {active === "pickup" && (
-              <RetiradaBoard lots={lots} entries={entries} pickups={pickups} onAdd={addPickup} onRemove={removePickup} onPickupChange={(p) => setPickups((l) => l.map((x) => (x.id === p.id ? p : x)))} locked={auction?.status === "FINALIZADO"}
-                goToPista={can("pista") ? () => setActive("pista") : undefined} />
+              <RetiradaBoard key={auctionId} lots={lots} entries={entries} pickups={pickups} onAdd={addPickup} onRemove={removePickup} onPickupChange={(p) => setPickups((l) => l.map((x) => (x.id === p.id ? p : x)))} locked={auction?.status === "FINALIZADO"}
+                goToPista={can("pista") ? () => goTo("pista") : undefined} />
             )}
             {active === "refugos" && can("refugos") && (
               <RefugosBoard me={me} refugos={refugos} />
@@ -484,8 +484,7 @@ export default function PainelPage() {
               <AdminBoard me={me} lots={lots} entries={entries} api={api} push={push} onLotChange={updateLot} />
             )}
             {active === "pista" && can("pista") && (
-              <PistaBoard lots={lots} entries={entries} onSave={savePista} goToLotes={() => setActive("lots")} auctionId={auctionId} locked={auction?.status === "FINALIZADO"}
-                onDirtyChange={(d) => { pistaDirty.current = d; }} />
+              <PistaBoard key={auctionId} lots={lots} entries={entries} onSave={savePista} goToLotes={() => goTo("lots")} auctionId={auctionId} locked={auction?.status === "FINALIZADO"} />
             )}
           </>
         )}
@@ -493,6 +492,8 @@ export default function PainelPage() {
       </div>
       {me && active !== "chat" && <Assistant me={me} tab={active} />}
       <Toasts toasts={toasts} dismiss={dismiss} />
+      {unsaved.dialog}
     </div>
+    </UnsavedContext.Provider>
   );
 }

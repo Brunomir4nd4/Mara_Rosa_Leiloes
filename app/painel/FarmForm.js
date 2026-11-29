@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatCpf, isValidCpf } from "../../lib/cpf";
 import { maskCnpj, isValidCnpj } from "../../lib/cnpj";
 import { maskPhone, isValidPhone } from "../../lib/phone";
 import Select from "../_ui/Select";
+import { useUnsavedChanges } from "./unsaved";
 
 const EMPTY = { cpf: "", farmName: "", tradeName: "", ownerName: "", phone: "", cnpj: "", criadorId: "" };
 
@@ -34,8 +35,9 @@ function FieldError({ id, message }) {
 }
 
 // Edição do cadastro dentro do cartão da fazenda
-function FarmEditor({ farm, records, onSave, onCancel }) {
-  const [form, setForm] = useState({ cpf: farm.cpf, ownerName: farm.ownerName, phone: farm.phone ?? "", farmName: farm.farmName, tradeName: farm.tradeName ?? "", cnpj: farm.cnpj ?? "" });
+function FarmEditor({ farm, records, onSave, onCancel, dismissRef }) {
+  const [start] = useState(() => ({ cpf: farm.cpf, ownerName: farm.ownerName, phone: farm.phone ?? "", farmName: farm.farmName, tradeName: farm.tradeName ?? "", cnpj: farm.cnpj ?? "" }));
+  const [form, setForm] = useState(start);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -44,6 +46,8 @@ function FarmEditor({ farm, records, onSave, onCancel }) {
   const show = (k) => submitted && errors[k];
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setErr(""); };
   const renamed = form.farmName.trim() !== farm.farmName;
+  const confirmDiscard = useUnsavedChanges(saving || Object.keys(start).some((k) => form[k] !== start[k]), `a edição da fazenda ${farm.farmName}`);
+  dismissRef.current = confirmDiscard;
   async function submit(e) {
     e.preventDefault();
     setSubmitted(true);
@@ -90,6 +94,10 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
+  useUnsavedChanges(saving || Object.keys(EMPTY).some((k) => form[k] !== EMPTY[k]), "o cadastro da nova fazenda");
+  // abrir a edição de outra fazenda com uma edição começada: pergunta antes de descartar
+  const editorDismiss = useRef(null);
+  const edit = async (id) => { if (await (editorDismiss.current?.() ?? true)) setEditing(id); };
 
   const existing = new Set(records.map((r) => r.farmName.trim().toLowerCase()));
   const errors = validate(form, existing);
@@ -216,13 +224,13 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
                   {r.tradeName && <span>{r.tradeName}</span>}
                 </span>
                 {onEdit && editing !== r.id && (
-                  <button type="button" className="farm-card-edit" onClick={() => setEditing(r.id)} aria-label={`Editar ${r.farmName}`}>
+                  <button type="button" className="farm-card-edit" onClick={() => edit(r.id)} aria-label={`Editar ${r.farmName}`}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" /></svg> Editar
                   </button>
                 )}
               </header>
               {editing === r.id ? (
-                <FarmEditor farm={r} records={records} onCancel={() => setEditing(null)}
+                <FarmEditor dismissRef={editorDismiss} farm={r} records={records} onCancel={() => setEditing(null)}
                   onSave={async (farm, form) => { await onEdit(farm, form); setEditing(null); }} />
               ) : (<>
               <dl>

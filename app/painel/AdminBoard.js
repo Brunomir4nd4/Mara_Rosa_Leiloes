@@ -8,6 +8,7 @@ import { lotTitle, resolutionLabel, summarize } from "../../lib/catalog";
 import Icon from "../_ui/Icon";
 import InfraPanel from "./InfraPanel";
 import AccessPanel from "./AccessPanel";
+import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmtSize = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 / 1024).toFixed(1)} MB`);
@@ -25,6 +26,9 @@ const ROLE_ICONS = {
 
 export default function AdminBoard({ me, lots, entries, api, push, onLotChange }) {
   const [tab, setTab] = useState("users");
+  const confirmLeave = useConfirmLeave();
+  // trocar de sub-aba com um usuário começado: pergunta antes de descartar
+  const chooseTab = async (id) => { if (id !== tab && (await confirmLeave())) setTab(id); };
   const tabs = [
     { id: "users", label: "Usuários" },
     { id: "videos", label: "Vídeos do catálogo" },
@@ -36,7 +40,7 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
       <div className="tabs adm-tabs" role="tablist" style={{ "--n": tabs.length, "--idx": idx }}>
         <span className="tab-ind" aria-hidden="true" />
         {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} className={t.id === tab ? "on" : ""} onClick={() => setTab(t.id)}>
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} className={t.id === tab ? "on" : ""} onClick={() => chooseTab(t.id)}>
             {t.label}
           </button>
         ))}
@@ -138,6 +142,7 @@ function UsersPanel({ me, api, push }) {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState("ALL");
+  useUnsavedChanges(saving || Object.keys(EMPTY).some((k) => form[k] !== EMPTY[k]), "o novo usuário");
 
   useEffect(() => {
     api("/api/admin/users").then(setUsers).catch((e) => setError(e.message));
@@ -313,6 +318,10 @@ function EditUser({ user, me, allowed, onClose, onSave }) {
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => { ref.current?.showModal(); }, []);
+  // alterações não salvas: Esc ou clique fora pergunta antes de fechar (o X e o Cancelar descartam)
+  const dirty = saving || form.name !== user.name || form.role !== user.role || Boolean(form.password || form.confirm);
+  const confirmDiscard = useUnsavedChanges(dirty, `a edição de ${user.name}`);
+  const dismiss = async () => { if (await confirmDiscard()) onClose(); };
 
   const errors = validateUser(form, { requirePassword: false });
   const show = (k) => (submitted || touched[k]) && errors[k];
@@ -341,7 +350,7 @@ function EditUser({ user, me, allowed, onClose, onSave }) {
   }
 
   return (
-    <dialog ref={ref} className="adm-dlg" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="adm-dlg" onClose={onClose} onCancel={(e) => { e.preventDefault(); dismiss(); }} onClick={(e) => e.target === ref.current && dismiss()}>
       <form onSubmit={save} noValidate>
         <div className="dlg-head">
           <h3 className="adm-h3">Editar usuário</h3>
