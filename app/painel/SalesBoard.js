@@ -27,16 +27,9 @@ const PERIODS = [
 
 export default function SalesBoard({ api }) {
   const [f, setF] = useState(EMPTY);
-  const [buyerText, setBuyerText] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-
-  // comprador: espera parar de digitar
-  useEffect(() => {
-    const t = setTimeout(() => setF((x) => (x.buyer === buyerText.trim() ? x : { ...x, buyer: buyerText.trim() })), 350);
-    return () => clearTimeout(t);
-  }, [buyerText]);
 
   const query = salesQuery(f);
   const apiRef = useRef(api);
@@ -89,11 +82,12 @@ export default function SalesBoard({ api }) {
             <Select id="sl-farm" value={f.farm} onChange={(v) => set({ farm: v })} ariaLabel="Fazenda"
               options={[{ value: "", label: "Todas as fazendas" }, ...(o?.farms ?? []).map((x) => ({ value: x, label: x }))]} />
           </div>
-          <label className="sl-field">
-            <span>Comprador</span>
-            <input type="search" placeholder="Nome do comprador" value={buyerText} onChange={(e) => setBuyerText(e.target.value)} list="sl-buyers" />
-            <datalist id="sl-buyers">{(o?.buyers ?? []).map((b) => <option key={b} value={b} />)}</datalist>
-          </label>
+          <div className="sl-field">
+            <span id="sl-buyer-l">Comprador</span>
+            {/* compradores registrados na Pista (lotes com resultado) */}
+            <Select id="sl-buyer" value={f.buyer} onChange={(v) => set({ buyer: v })} ariaLabel="Comprador"
+              options={[{ value: "", label: "Todos os compradores" }, ...(o?.buyers ?? []).map((x) => ({ value: x, label: x }))]} />
+          </div>
           <div className="sl-field">
             <span id="sl-breed-l">Raça</span>
             <Select id="sl-breed" value={f.breed} onChange={(v) => set({ breed: v })} ariaLabel="Raça"
@@ -113,7 +107,7 @@ export default function SalesBoard({ api }) {
         <div className="sl-actions">
           <span className="sl-count">
             {loading ? "Atualizando…" : `${fmt(t?.lots)} ${t?.lots === 1 ? "lote" : "lotes"}`}
-            {active > 0 && <button type="button" className="sl-clear" onClick={() => { setF(EMPTY); setBuyerText(""); }}>Limpar filtros ({active})</button>}
+            {active > 0 && <button type="button" className="sl-clear" onClick={() => setF(EMPTY)}>Limpar filtros ({active})</button>}
           </span>
           <button type="button" className="sl-btn" onClick={() => open(false)} disabled={!data}><Icon name="info" size={16} /> Visualizar relatório</button>
           <button type="button" className="sl-btn pri" onClick={() => open(true)} disabled={!data}>
