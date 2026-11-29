@@ -324,7 +324,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                   </button>
                 )}
                 {(form.driver || form.truckModel || form.plate || form.gta) && (
-                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" }))}>Limpar</button>
+                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
                 )}
               </div>
             </div>
