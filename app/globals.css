@@ -443,10 +443,11 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .dash .confirm h3{margin:12px 0 8px;font:800 26px var(--font-display),sans-serif}
 .dash .confirm p{margin:0 0 20px;color:var(--txt2);line-height:1.45}
 .cf-actions{display:flex;justify-content:center;gap:10px}
-/* aviso de alterações não salvas: amarelo (aviso), não vermelho (exclusão) */
-.dash .confirm.unsaved{border-top-color:var(--y)}
-.dash .confirm.unsaved .cf-ico{background:rgba(var(--y-rgb),.15);border-color:var(--y);color:var(--y-ink)}
-@media (max-width:480px){.dash .confirm.unsaved .cf-actions{flex-direction:column-reverse}.dash .confirm.unsaved .cf-actions button{width:100%}}
+/* alertas de confirmação (confirm.js): tom "warn" amarelo (avisos), padrão vermelho (apagar, desativar) */
+.dash .confirm.warn{border-top-color:var(--y)}
+.dash .confirm.warn .cf-ico{background:rgba(var(--y-rgb),.15);border-color:var(--y);color:var(--y-ink)}
+.dash .confirm p{white-space:pre-line}
+@media (max-width:480px){.dash .confirm .cf-actions{flex-direction:column-reverse}.dash .confirm .cf-actions button{width:100%}}
 
 /* ---------- Avisos (toasts) ---------- */
 .toasts{position:fixed;right:20px;bottom:20px;z-index:50;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 32px))}
@@ -3438,7 +3439,9 @@ html.as-full,html.as-full body{overflow:hidden}
 .dash .sl button.sl-btn.pri:not(#_):hover:not(:disabled){background:var(--y-hi)}
 .sl-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sl-kpis{margin:0}
-.kpi dd.sl-money{font-size:30px}
+/* total vendido: a fonte acompanha a largura do cartão (valores altos não são cortados) */
+.sl-kpis .kpi:has(dd.sl-money){container-type:inline-size}
+.kpi dd.sl-money{font-size:clamp(16px,calc(205cqi / var(--len,10)),30px);overflow-wrap:anywhere}
 .sl-card{padding:18px;border:1px solid var(--ln1);border-radius:12px;background:var(--s2);min-width:0}
 .sl-card h2{margin:0 0 12px;font:800 18px var(--font-display),sans-serif;letter-spacing:.04em;color:var(--w)}
 .sl-rows{display:flex;flex-direction:column}

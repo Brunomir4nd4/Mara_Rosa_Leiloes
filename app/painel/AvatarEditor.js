@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "../_ui/Icon";
+import { useConfirm } from "./confirm";
 
 const OUT = 512; // tamanho final da foto (px)
 const VIEW = 280; // tamanho da área de recorte na tela (px)
@@ -26,6 +27,7 @@ export function Avatar({ name, src, className = "", ring = true, dot = false }) 
 
 // Recorte circular: arrastar para posicionar, controle (ou roda do mouse) para zoom
 export default function AvatarEditor({ me, onClose, onSaved, onRemoved }) {
+  const confirm = useConfirm();
   const ref = useRef(null);
   const input = useRef(null);
   const [img, setImg] = useState(null); // HTMLImageElement
@@ -125,7 +127,7 @@ export default function AvatarEditor({ me, onClose, onSaved, onRemoved }) {
   }
 
   async function remove() {
-    if (!window.confirm("Remover sua foto? Volta a mostrar as iniciais.")) return;
+    if (!(await confirm({ title: "Remover sua foto?", message: "Volta a mostrar as iniciais.", confirmLabel: "Remover foto" }))) return;
     setBusy(true);
     const res = await fetch("/api/auth/me/avatar", { method: "DELETE" }).catch(() => null);
     if (res?.ok) { onRemoved(); ref.current?.close(); } else { setError("Não foi possível remover a foto."); setBusy(false); }

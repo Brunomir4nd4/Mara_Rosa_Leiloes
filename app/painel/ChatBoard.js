@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../_ui/Icon";
+import { useConfirm } from "./confirm";
 import BrandLogo from "../_ui/BrandLogo";
 import { ROLE_INFO } from "../../lib/roles";
 import { askNotifyPermission, notifyNew, notifyPermission } from "./chatNotify";
@@ -148,6 +149,7 @@ function PeoplePicker({ people, selected, onToggle, max, search, setSearch, extr
 }
 
 export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
+  const confirm = useConfirm();
   const [data, setData] = useState(null); // { chats, contacts, canManageGroups }
   const [activeId, setActiveId] = useState(null);
   const [msgs, setMsgs] = useState({}); // chatId -> mensagens
@@ -387,7 +389,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
 
   async function removeMsg(m) {
     setMenu(null);
-    if (!window.confirm("Apagar esta mensagem para todos?")) return;
+    if (!(await confirm({ title: "Apagar esta mensagem?", message: "Ela some para todos da conversa.", confirmLabel: "Apagar" }))) return;
     try {
       await api(`/api/chat/messages/${m.id}`, { method: "DELETE" });
       setMsgs((all) => ({ ...all, [activeId]: (all[activeId] ?? []).map((x) => (x.id === m.id ? { ...x, deleted: true, kind: "text", text: "", file: undefined, reply: undefined, forwarded: undefined } : x)) }));
@@ -883,7 +885,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
                     </span>
                     {activeChat.type === "group" && canManage && p.id !== me.id && (
                       <button type="button" className="wc-icon sm" disabled={busy} title={`Remover ${p.name}`} aria-label={`Remover ${p.name}`}
-                        onClick={() => window.confirm(`Remover ${p.name} do grupo?`) && groupAction(() => patchGroup({ remove: [p.id] }), "Participante removido")}>
+                        onClick={async () => (await confirm({ title: `Remover ${p.name} do grupo?`, message: "A pessoa deixa de ver as mensagens do grupo.", confirmLabel: "Remover" })) && groupAction(() => patchGroup({ remove: [p.id] }), "Participante removido")}>
                         <Icon name="x" size={14} />
                       </button>
                     )}
@@ -896,7 +898,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
             )}
 
             {activeChat.type === "group" && (
-              <button type="button" className="wc-leave" disabled={busy} onClick={() => window.confirm("Sair deste grupo? Você deixa de ver as mensagens.") && groupAction(async () => {
+              <button type="button" className="wc-leave" disabled={busy} onClick={async () => (await confirm({ tone: "warn", title: "Sair deste grupo?", message: "Você deixa de ver as mensagens.", confirmLabel: "Sair do grupo" })) && groupAction(async () => {
                 await api(`/api/chat/groups/${groupHex(activeId)}/leave`, { method: "POST" });
                 setActiveId(null); setPanel(false);
               }, "Você saiu do grupo")}>
