@@ -137,5 +137,5 @@ Coleções: `auctions` (leilões), `farms`, `entries` (desembarque), `lots` (com
 - Quem usava a versão antiga (arquivo `data/db.json`) pode importar os dados uma vez: `npm run importar-dados-locais`.
 - Arquivos que ficaram no disco (`data/media`, `data/videos`) vão para o banco com: `npm run migrar-arquivos`.
 
-> **Vercel:** cada requisição tem limite de ~4,5 MB. Fotos comuns passam; vídeos maiores precisam de envio direto
-> do navegador para um storage (Vercel Blob ou S3) — isso exige criar o storage e o token na conta da Vercel.
+> **Vercel:** cada requisição tem limite de ~4,5 MB. O vídeo do lote vai direto do navegador para o Vercel Blob
+> (exige um Blob store conectado ao projeto: `BLOB_READ_WRITE_TOKEN`). Mídia do desembarque e do chat ainda passa pelo limite.

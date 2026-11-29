@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { initials } from "./AvatarEditor";
 import { isValidCpf, formatCpf } from "../../lib/cpf";
 import { ROLES, ROLE_INFO, canManageRole } from "../../lib/roles";
-import { lotTitle, resolutionLabel, summarize } from "../../lib/catalog";
+import { lotTitle, resolutionLabel, summarize, videoUrl } from "../../lib/catalog";
+import { upload } from "@vercel/blob/client";
 import Icon from "../_ui/Icon";
 import InfraPanel from "./InfraPanel";
 import AccessPanel from "./AccessPanel";
@@ -383,23 +384,28 @@ function readVideoSize(file) {
   });
 }
 
-function uploadVideo(lotId, file, size, onProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/admin/lots/${lotId}/video`);
-    xhr.setRequestHeader("Content-Type", file.type);
-    if (size.width) xhr.setRequestHeader("X-Video-Width", String(size.width));
-    if (size.height) xhr.setRequestHeader("X-Video-Height", String(size.height));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      let data = {};
-      try { data = JSON.parse(xhr.responseText); } catch {}
-      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor."));
-      else reject(new Error(data.error || "Falha no envio. Tente de novo."));
-    };
-    xhr.onerror = () => reject(new Error("Sem conexão. Verifique a internet e tente de novo."));
-    xhr.send(file);
+const VIDEO_EXT = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+
+// O navegador envia o vídeo direto para o Vercel Blob (sem o limite de ~4,5 MB da Vercel)
+// e depois registra no lote a URL do arquivo enviado.
+async function uploadVideo(lot, file, size, onProgress, api) {
+  let blob;
+  try {
+    blob = await upload(`lotes/lote-${lot.lot}.${VIDEO_EXT[file.type]}`, file, {
+      access: "public",
+      contentType: file.type,
+      handleUploadUrl: `/api/admin/lots/${lot.id}/video/upload`,
+      multipart: file.size > 100 * 1024 * 1024, // arquivos grandes vão em partes (mais estável)
+      onUploadProgress: (e) => onProgress(Math.round(e.percentage)),
+    });
+  } catch (e) {
+    console.error("Falha no envio do vídeo:", e);
+    throw new Error("O envio não foi autorizado ou foi interrompido. Confira a internet e se o leilão está aberto, e tente de novo.");
+  }
+  return api(`/api/admin/lots/${lot.id}/video`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: blob.url, width: size.width, height: size.height }),
   });
 }
 
@@ -428,7 +434,7 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
     const size = await readVideoSize(file);
     setProgress((p) => ({ ...p, [l.id]: 0 }));
     try {
-      const updated = await uploadVideo(l.id, file, size, (pct) => setProgress((p) => ({ ...p, [l.id]: pct })));
+      const updated = await uploadVideo(l, file, size, (pct) => setProgress((p) => ({ ...p, [l.id]: pct })), api);
       onLotChange(updated);
       const res = resolutionLabel(size.width, size.height);
       push({ title: `Vídeo do lote ${pad(l.lot)} publicado`, message: `${res ? `${res} · ` : ""}${fmtSize(file.size)}. Já aparece no catálogo.` });
@@ -495,7 +501,7 @@ function VideosPanel({ lots, entries, api, push, onLotChange }) {
                 <div className="vid-thumb">
                   {l.video ? (
                     <button type="button" className="vid-play" onClick={() => setPreview(l)} aria-label={`Assistir vídeo do lote ${pad(l.lot)}`}>
-                      <video src={`/api/videos/${encodeURIComponent(l.video.file)}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />
+                      <video src={`${videoUrl(l.video)}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />
                       <span className="vp-ico" aria-hidden="true"><Icon name="play" size={20} /></span>
                     </button>
                   ) : (
@@ -543,7 +549,7 @@ function VideoPreview({ lot, onClose }) {
     <dialog ref={ref} className="lightbox" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="lb-box">
         <button type="button" className="lb-x" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>
-        <video src={`/api/videos/${encodeURIComponent(lot.video.file)}`} controls autoPlay playsInline />
+        <video src={videoUrl(lot.video)} controls autoPlay playsInline />
         <div className="lb-bar"><span>Lote {pad(lot.lot)} · {lot.farm}</span></div>
       </div>
     </dialog>
