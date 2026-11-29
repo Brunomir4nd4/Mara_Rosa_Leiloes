@@ -3439,7 +3439,9 @@ html.as-full,html.as-full body{overflow:hidden}
 .dash .sl button.sl-btn.pri:not(#_):hover:not(:disabled){background:var(--y-hi)}
 .sl-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sl-kpis{margin:0}
-.kpi dd.sl-money{font-size:30px}
+/* total vendido: a fonte acompanha a largura do cartão (valores altos não são cortados) */
+.sl-kpis .kpi:has(dd.sl-money){container-type:inline-size}
+.kpi dd.sl-money{font-size:clamp(16px,calc(205cqi / var(--len,10)),30px);overflow-wrap:anywhere}
 .sl-card{padding:18px;border:1px solid var(--ln1);border-radius:12px;background:var(--s2);min-width:0}
 .sl-card h2{margin:0 0 12px;font:800 18px var(--font-display),sans-serif;letter-spacing:.04em;color:var(--w)}
 .sl-rows{display:flex;flex-direction:column}

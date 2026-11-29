@@ -128,7 +128,7 @@ export default function SalesBoard({ api }) {
         <>
           {/* ===== Resumo ===== */}
           <dl className="kpis sl-kpis">
-            <div className="kpi hl" style={{ "--i": 0 }}><dt>Total vendido</dt><dd className="sl-money">{brl(t.revenue)}</dd><p>{t.first ? `${fmtDay(t.first)} a ${fmtDay(t.last)}` : "Sem vendas no filtro"}</p></div>
+            <div className="kpi hl" style={{ "--i": 0 }}><dt>Total vendido</dt><dd className="sl-money" style={{ "--len": brl(t.revenue).length }}>{brl(t.revenue)}</dd><p>{t.first ? `${fmtDay(t.first)} a ${fmtDay(t.last)}` : "Sem vendas no filtro"}</p></div>
             <div className="kpi" style={{ "--i": 1 }}><dt>Lotes vendidos</dt><dd>{fmt(t.sold)}</dd><p>{t.avgLot ? `${brl(t.avgLot)} por lote` : "—"}</p></div>
             <div className="kpi" style={{ "--i": 2 }}><dt>Cabeças vendidas</dt><dd>{fmt(t.soldHeads)}</dd><p>{t.avgHead ? `${brl(t.avgHead)} por cabeça` : "—"}</p></div>
             <div className="kpi t-info" style={{ "--i": 3 }}><dt>Compradores</dt><dd>{fmt(data.byBuyer.length)}</dd><p>{data.byFarm.length} fazendas vendedoras</p></div>
