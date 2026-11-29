@@ -1,5 +1,5 @@
 import { unlinkLot } from "../../../../../lib/db";
-import { removeMediaFile } from "../../../../../lib/files";
+import { removeLotVideo } from "../../../../../lib/blob";
 import { fail, json, requireUser, serverError } from "../../../../../lib/api";
 import { logEvent } from "../../../../../lib/logs";
 import { STAFF } from "../../../../../lib/roles";
@@ -15,11 +15,11 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   try {
     const removed = await unlinkLot(id);
-    await removeMediaFile(removed.video?.file);
+    await removeLotVideo(removed.video);
     await logEvent({
       type: "lot.unlink", request, user,
       message: `${user.name} desvinculou o lote ${removed.lot} da fazenda ${removed.farm}`,
-      meta: { lotId: id, lot: removed.lot, farm: removed.farm, heads: removed.heads, videoRemoved: removed.video?.file ?? null },
+      meta: { lotId: id, lot: removed.lot, farm: removed.farm, heads: removed.heads, videoRemoved: removed.video?.url ?? removed.video?.file ?? null },
     });
     return json({ ok: true, lot: removed.lot });
   } catch (e) {
