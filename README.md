@@ -138,4 +138,5 @@ Coleções: `auctions` (leilões), `farms`, `entries` (desembarque), `lots` (com
 - Arquivos que ficaram no disco (`data/media`, `data/videos`) vão para o banco com: `npm run migrar-arquivos`.
 
 > **Vercel:** cada requisição tem limite de ~4,5 MB. O vídeo do lote vai direto do navegador para o Vercel Blob
-> (exige um Blob store conectado ao projeto: `BLOB_READ_WRITE_TOKEN`). Mídia do desembarque e do chat ainda passa pelo limite.
+> (exige um Blob store conectado ao projeto: `BLOB_READ_WRITE_TOKEN`; sem ele, como no localhost, o vídeo vai para o MongoDB).
+> Mídia do desembarque e do chat ainda passa pelo limite.

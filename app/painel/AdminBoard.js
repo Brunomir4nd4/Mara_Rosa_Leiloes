@@ -386,12 +386,36 @@ function readVideoSize(file) {
 
 const VIDEO_EXT = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 
-// O navegador envia o vídeo direto para o Vercel Blob (sem o limite de ~4,5 MB da Vercel)
-// e depois registra no lote a URL do arquivo enviado.
+// Envio pelo servidor, gravando no MongoDB: só quando o Vercel Blob não está configurado (localhost)
+function uploadToServer(lotId, file, size, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/admin/lots/${lotId}/video`);
+    xhr.setRequestHeader("Content-Type", file.type);
+    if (size.width) xhr.setRequestHeader("X-Video-Width", String(size.width));
+    if (size.height) xhr.setRequestHeader("X-Video-Height", String(size.height));
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else if (xhr.status === 413) reject(new Error("Arquivo grande demais para o servidor."));
+      else reject(new Error(data.error || "Falha no envio. Tente de novo."));
+    };
+    xhr.onerror = () => reject(new Error("Sem conexão. Verifique a internet e tente de novo."));
+    xhr.send(file);
+  });
+}
+
+// Confere o lote no servidor (mostra o motivo real: lote desvinculado, leilão finalizado…) e envia:
+// com o Vercel Blob, direto do navegador para o storage (sem o limite de ~4,5 MB da Vercel),
+// registrando depois a URL no lote; sem ele, pelo servidor.
 async function uploadVideo(lot, file, size, onProgress, api) {
+  const { blob: useBlob } = await api(`/api/admin/lots/${lot.id}/video/upload`);
+  if (!useBlob) return uploadToServer(lot.id, file, size, onProgress);
   let blob;
   try {
-    blob = await upload(`lotes/lote-${lot.lot}.${VIDEO_EXT[file.type]}`, file, {
+    blob = await upload(`lotes/${lot.id}.${VIDEO_EXT[file.type]}`, file, {
       access: "public",
       contentType: file.type,
       handleUploadUrl: `/api/admin/lots/${lot.id}/video/upload`,
@@ -400,7 +424,7 @@ async function uploadVideo(lot, file, size, onProgress, api) {
     });
   } catch (e) {
     console.error("Falha no envio do vídeo:", e);
-    throw new Error("O envio não foi autorizado ou foi interrompido. Confira a internet e se o leilão está aberto, e tente de novo.");
+    throw new Error("O envio do vídeo foi interrompido. Confira a internet e tente de novo.");
   }
   return api(`/api/admin/lots/${lot.id}/video`, {
     method: "POST",
