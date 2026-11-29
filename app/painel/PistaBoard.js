@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { label, lotTitle, summarize } from "../../lib/catalog";
 import { EMPTY_PISTA, PISTA_STATUS, STATUS_INFO, TERMS, brl, validatePista } from "../../lib/pista";
 import LotPicker from "./LotPicker";
 import Icon from "../_ui/Icon";
+import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => n.toLocaleString("pt-BR");
@@ -39,7 +40,7 @@ function Field({ id, label: text, error, help, children, wide }) {
 }
 
 /* ---------- Console do lote em pista ---------- */
-function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate, onPick, onDirty, locked }) {
+function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate, onPick, locked }) {
   const [form, setForm] = useState({ ...EMPTY_PISTA, ...(lot.pista ?? {}) });
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
@@ -51,8 +52,8 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
   const dirty = JSON.stringify(form) !== original;
   const q = summary.quantity;
 
-  // avisa a tela quando há alterações não salvas (para confirmar antes de trocar de lote)
-  useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
+  // alterações não salvas: o painel pergunta antes de trocar de lote, de aba ou de leilão
+  useUnsavedChanges(dirty && !locked && !saving, `o resultado do lote ${pad(lot.lot)} na Pista`);
 
   async function save(goNext) {
     setSubmitted(true);
@@ -187,20 +188,14 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
 }
 
 /* ---------- Tela da Pista ---------- */
-export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyChange, auctionId, locked = false }) {
+export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId, locked = false }) {
   const [current, setCurrent] = useState(null);
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
+  const confirmLeave = useConfirmLeave();
 
   const entriesById = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
   const rowsOf = (lot) => lot.entryIds.map((id) => entriesById.get(id)).filter(Boolean);
-  // alterações não salvas no lote aberto (para confirmar antes de trocar)
-  const dirtyRef = useRef(false);
-  // avisa também o painel (para confirmar antes de trocar de aba ou sair)
-  const dirtyCb = useRef(onDirtyChange);
-  dirtyCb.current = onDirtyChange;
-  const onDirty = useRef((d) => { dirtyRef.current = d; dirtyCb.current?.(d); }).current;
-  useEffect(() => () => dirtyCb.current?.(false), []);
 
   const rows = useMemo(
     // lotes de refugo não entram na pista
@@ -240,7 +235,6 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyCh
   function navigate(step, afterSave) {
     if (afterSave) {
       const next = rows.slice(index + 1).find((r) => r.status === "AGUARDANDO") ?? rows[index + 1];
-      dirtyRef.current = false;
       if (next) setCurrent(next.lot.id);
       return;
     }
@@ -249,10 +243,9 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyCh
   }
 
   // troca de lote pedindo confirmação se houver alterações não salvas
-  function go(id) {
+  async function go(id) {
     if (id === active.lot.id) return;
-    if (dirtyRef.current && !window.confirm(`O lote ${pad(active.lot.lot)} tem alterações não salvas. Descartar e abrir outro lote?`)) return;
-    dirtyRef.current = false;
+    if (!(await confirmLeave())) return;
     setCurrent(id);
   }
 
@@ -290,7 +283,7 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, onDirtyCh
       </dl>
 
       <RingConsole locked={locked} key={active.lot.id + (active.lot.pista?.updatedAt ?? "")} lot={active.lot} summary={active.s} entryRows={rowsOf(active.lot)}
-        rows={rows} index={index} onSave={onSave} onNavigate={navigate} onPick={go} onDirty={onDirty} />
+        rows={rows} index={index} onSave={onSave} onNavigate={navigate} onPick={go} />
 
       <section className="listing" aria-labelledby="listing-title">
         <header className="listing-head">

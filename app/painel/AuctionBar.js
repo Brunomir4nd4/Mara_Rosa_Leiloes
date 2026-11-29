@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../_ui/Icon";
 import DatePicker from "../_ui/DatePicker";
+import { useUnsavedChanges } from "./unsaved";
 
 // Barra do leilão (Desembarque, Lotes, Pista e Retirada): mostra o leilão aberto e troca entre os
 // leilões em andamento e os finalizados. O leilão nasce no Desembarque: só lá TI e Administrativo
@@ -13,11 +14,16 @@ const weekday = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { w
 const TZ = "America/Sao_Paulo";
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
 
-function AuctionForm({ initial, onCancel, onSubmit }) {
-  const [f, setF] = useState(initial ?? { name: "", date: today(), place: "", totalLots: 40 });
+function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
+  const [start] = useState(() => initial ?? { name: "", date: today(), place: "", totalLots: 40 });
+  const [f, setF] = useState(start);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const isNew = !initial?.id;
+  // alterações não salvas (enquanto salva, não conta: ao criar, o painel já abre o leilão novo)
+  const dirty = !busy && Object.keys(start).some((k) => String(f[k] ?? "") !== String(start[k] ?? ""));
+  const confirmDiscard = useUnsavedChanges(dirty, isNew ? "o novo leilão" : "a edição do leilão");
+  if (dismissRef) dismissRef.current = confirmDiscard;
   async function submit(e) {
     e.preventDefault();
     if (f.name.trim().length < 3) return setErr("Dê um nome ao leilão (ex.: Leilão de Novilhas).");
@@ -61,6 +67,7 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
   const [form, setForm] = useState(null); // null | { } novo | auction (editar)
   const [view, setView] = useState("ANDAMENTO");
   const root = useRef(null);
+  const dismiss = useRef(null); // pergunta antes de fechar o modal com o formulário alterado
   useEffect(() => {
     if (!open) return;
     const close = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
@@ -164,12 +171,15 @@ Confira se a Pista e a Retirada estão completas antes de continuar.`;
       )}
 
       {form && current && typeof document !== "undefined" && createPortal(
-        <div className="ab-modal" role="dialog" aria-label={form.id ? "Editar leilão" : "Novo leilão"} onClick={(e) => e.target === e.currentTarget && setForm(null)}>
-          <AuctionForm initial={form.id ? { id: form.id, name: form.name, date: form.date, place: form.place ?? "" } : null}
+        <div className="ab-modal" role="dialog" aria-label={form.id ? "Editar leilão" : "Novo leilão"}
+          onClick={async (e) => { if (e.target === e.currentTarget && (await (dismiss.current?.() ?? true))) setForm(null); }}>
+          <AuctionForm dismissRef={dismiss} initial={form.id ? { id: form.id, name: form.name, date: form.date, place: form.place ?? "" } : null}
             onCancel={() => setForm(null)}
             onSubmit={async (d) => {
-              await onSave(form.id ?? null, d);
-              push(form.id ? { title: "Leilão atualizado" } : { title: "Leilão criado", message: `"${d.name}" já está aberto. Os lotes começam do 1.` });
+              const saved = await onSave(form.id ?? null, d);
+              push(form.id ? { title: "Leilão atualizado" } : { title: "Leilão criado", message: saved?.opened === false
+                ? `"${d.name}" foi criado. Escolha-o na lista de leilões quando terminar o formulário.`
+                : `"${d.name}" já está aberto. Os lotes começam do 1.` });
               setForm(null);
             }} />
         </div>,

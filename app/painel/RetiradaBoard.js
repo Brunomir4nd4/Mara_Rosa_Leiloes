@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { label, lotTitle, summarize } from "../../lib/catalog";
 import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
@@ -8,6 +8,7 @@ import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach"
 import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
+import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
@@ -30,6 +31,12 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
+  // motorista, modelo e placa que ficaram da retirada anterior (não contam como "começou a preencher")
+  const keptTruck = useRef({});
+
+  // alterações não salvas: a data automática sozinha não conta
+  const changed = Object.keys(EMPTY).some((k) => !["pickedAt", "dateEdited"].includes(k) && form[k] !== (keptTruck.current[k] ?? EMPTY[k]));
+  useUnsavedChanges(changed || form.dateEdited || Boolean(gtaFile) || saving, `a retirada do lote ${pad(row.lot.lot)}`);
 
   // data e hora automáticas (mesmo comportamento do desembarque)
   useEffect(() => {
@@ -66,6 +73,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
       const pickup = await onAdd({ lotId: row.lot.id, quantity: n, pickedAt, driver: form.driver, truckModel: form.truckModel, plate: form.plate, gta: form.gta, notes: form.notes });
       // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
       const pendingGta = gtaFile;
+      keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setGtaFile(null);
       setTouched({});
@@ -176,6 +184,9 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   const [gtaWarn, setGtaWarn] = useState(""); // retirada salva, mas o anexo da GTA falhou
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
+  const confirmLeave = useConfirmLeave();
+  // trocar de lote com a retirada começada: pergunta antes de descartar
+  const choose = async (id) => { if (id !== selected && (await confirmLeave())) setSelected(id); };
 
   const entriesById = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
   const rows = useMemo(() => lots
@@ -259,7 +270,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
                 return (
                   <li key={r.lot.id}>
                     <button type="button" className={`rt-card${selected === r.lot.id ? " on" : ""}${r.saldo === 0 ? " done" : ""}`}
-                      aria-pressed={selected === r.lot.id} onClick={() => setSelected(r.lot.id)}>
+                      aria-pressed={selected === r.lot.id} onClick={() => choose(r.lot.id)}>
                       <span className="rc-no"><small>Lote</small>{pad(r.lot.lot)}</span>
                       <span className="rc-body">
                         <strong>{r.lot.pista?.buyer || "Comprador"}</strong>

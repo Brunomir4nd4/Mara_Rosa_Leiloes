@@ -40,7 +40,7 @@ export default function RefugosBoard({ me, refugos }) {
         <Icon name="lock" size={16} />
         <span>{isCriador
           ? "Informação sigilosa: só você e a equipe do recinto veem estes refugos."
-          : "Informação sigilosa: refugos não aparecem no catálogo. Cada refugo é do criador cadastrado na fazenda (dá para trocar no cartão), e cada criador vê apenas os seus."}</span>
+          : "Informação sigilosa: refugos não aparecem no catálogo. Cada refugo é do criador cadastrado na fazenda (para corrigir, troque o Criador na aba Fazenda), e cada criador vê apenas os seus."}</span>
       </div>
 
       <dl className="kpis">
