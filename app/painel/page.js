@@ -20,6 +20,7 @@ import AuctionBar from "./AuctionBar";
 import { OPEN_CHAT_EVENT, notifyNew } from "./chatNotify";
 import { Toasts, useToasts } from "./Toasts";
 import { UnsavedContext, useUnsavedGuard } from "./unsaved";
+import { ConfirmContext, useConfirmHost } from "./confirm";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl } from "../../lib/pista";
 
@@ -76,7 +77,8 @@ export default function PainelPage() {
   const theme = useTheme();
 
   // Formulários com alterações não salvas: pergunta antes de trocar de aba ou de leilão, sair ou fechar a página
-  const unsaved = useUnsavedGuard();
+  const confirmHost = useConfirmHost(); // alertas de confirmação do painel (no lugar do window.confirm)
+  const unsaved = useUnsavedGuard(confirmHost.confirm);
   const { confirmLeave } = unsaved;
   async function goTo(id) {
     if (id === active) return;
@@ -418,6 +420,7 @@ export default function PainelPage() {
   const updateLot = (lot) => setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
 
   return (
+    <ConfirmContext.Provider value={confirmHost.confirm}>
     <UnsavedContext.Provider value={unsaved.value}>
     <div className="dash">
       <aside className="side">
@@ -492,8 +495,9 @@ export default function PainelPage() {
       </div>
       {me && active !== "chat" && <Assistant me={me} tab={active} />}
       <Toasts toasts={toasts} dismiss={dismiss} />
-      {unsaved.dialog}
+      {confirmHost.dialog}
     </div>
     </UnsavedContext.Provider>
+    </ConfirmContext.Provider>
   );
 }

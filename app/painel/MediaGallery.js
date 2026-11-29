@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "../_ui/Icon";
+import { useConfirm } from "./confirm";
 
 export const ACCEPT_MEDIA = "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
 const MAX_PHOTO = 15 * 1024 * 1024;
@@ -72,6 +73,7 @@ function Lightbox({ items, index, onClose, onIndex }) {
 
 // Galeria de anexos de um registro do desembarque. `editable` permite anexar e remover.
 export default function MediaGallery({ entry, onChange, editable = false, compact = false }) {
+  const confirm = useConfirm();
   const media = entry.media ?? [];
   const input = useRef(null);
   const [open, setOpen] = useState(null);
@@ -98,7 +100,7 @@ export default function MediaGallery({ entry, onChange, editable = false, compac
   }
 
   async function remove(m) {
-    if (!window.confirm(`Remover ${m.kind === "photo" ? "esta foto" : "este vídeo"}? Não dá para desfazer.`)) return;
+    if (!(await confirm({ title: `Remover ${m.kind === "photo" ? "esta foto" : "este vídeo"}?`, message: "Não dá para desfazer.", confirmLabel: "Remover" }))) return;
     const res = await fetch(`/api/admin/entries/${entry.id}/media/${m.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (res.ok) onChange?.(data);

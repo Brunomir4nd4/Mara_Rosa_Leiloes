@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Icon from "../_ui/Icon";
 import DatePicker from "../_ui/DatePicker";
 import { useUnsavedChanges } from "./unsaved";
+import { useConfirm } from "./confirm";
 
 // Barra do leilão (Desembarque, Lotes, Pista e Retirada): mostra o leilão aberto e troca entre os
 // leilões em andamento e os finalizados. O leilão nasce no Desembarque: só lá TI e Administrativo
@@ -63,6 +64,7 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
 }
 
 export default function AuctionBar({ auctions, current, onChoose, onSave, canManage, busy, push, tab }) {
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null); // null | { } novo | auction (editar)
   const [view, setView] = useState("ANDAMENTO");
@@ -86,12 +88,12 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
   const manage = canManage && tab === "cattle"; // o leilão é criado e encerrado no Desembarque
 
   async function finish() {
-    const msg = `Finalizar o leilão "${current.name}"?
-
-Depois de finalizado ele NÃO pode ser reaberto nem alterado: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).
-
-Confira se a Pista e a Retirada estão completas antes de continuar.`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: `Finalizar o leilão "${current.name}"?`,
+      message: "Depois de finalizado ele NÃO pode ser reaberto nem alterado: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar.",
+      confirmLabel: "Finalizar leilão",
+    });
+    if (!ok) return;
     try {
       await onSave(current.id, { status: "FINALIZADO" });
       push({ title: "Leilão finalizado", message: `"${current.name}" foi para os finalizados e agora é só para consulta.` });
