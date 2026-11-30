@@ -2475,6 +2475,8 @@ html[data-theme="light"] body{background:var(--bg0)}
 /* busca: base fixa para descer de linha quando não cabe ao lado dos filtros (em vez de encolher) */
 .dash .rf input.rf-search{flex:1 1 240px;width:auto;max-width:300px;min-width:0;padding:9px 12px;font-size:15px}
 @media (max-width:760px){.dash .rf input.rf-search{max-width:none}}
+.dash .rf .rf-tools input.rf-search{max-width:420px}
+@media (max-width:760px){.dash .rf .rf-tools input.rf-search{max-width:none}}
 .rf-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
 .rf-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--ln1);border-left:4px solid #ff8a3d;border-radius:14px;
  background:radial-gradient(320px circle at var(--mx,-300px) var(--my,-300px),rgba(255,138,61,.10),transparent 65%),var(--s2);
@@ -3821,14 +3823,16 @@ html.as-full,html.as-full body{overflow:hidden}
    Usa container query (a largura útil depende do menu lateral do painel, não só da tela). */
 .acc{container-type:inline-size}
 .acc-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.acc-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1.25fr) 88px minmax(0,1.1fr) 104px 72px auto;align-items:center;gap:14px;
+/* colunas com a mesma conta no cabeçalho e nas linhas (cada linha é uma grade separada): nada de "auto" */
+.acc-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1.3fr) 92px minmax(0,1.15fr) 112px 76px 136px;align-items:center;gap:14px;
  padding:12px 14px;border:1px solid var(--ln1);border-radius:12px;background:var(--s2)}
 .acc-row.off{background:var(--s1)}
 .acc-row.off .acc-who,.acc-row.off .acc-contact,.acc-row.off .acc-cell{opacity:.6}
-.acc-row.acc-th{padding:0 14px;border:0;background:none;color:var(--mut2);font:800 11px var(--font-display),sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.acc-row.acc-th{padding:0 14px;border-color:transparent;background:none;color:var(--mut2);font:800 11px var(--font-display),sans-serif;letter-spacing:.14em;text-transform:uppercase}
 .acc-who{display:flex;flex-direction:column;min-width:0}
-.acc-who strong{display:flex;align-items:center;gap:8px;min-width:0;color:var(--w);font:700 16px var(--font-body),sans-serif}
-.acc-who .acc-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-who strong{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;color:var(--w);font:700 16px var(--font-body),sans-serif}
+/* nome inteiro (quebra a linha em vez de cortar ao lado da etiqueta "online") */
+.acc-who .acc-name{min-width:0;overflow-wrap:anywhere}
 .acc-who > span{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acc-since{display:none;color:var(--mut2);font-size:12px}
 .acc-live,.acc-off-tag{flex:none;font:800 10px var(--font-display),sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(62,207,142,.16);color:#2fb878}
@@ -3843,8 +3847,9 @@ html.as-full,html.as-full body{overflow:hidden}
 .acc-cell > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acc-cell small{color:var(--mut2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acc-cell b{font:800 20px/1 var(--font-display),sans-serif;color:var(--w)}
-.acc-act{display:flex;flex-direction:column;align-items:stretch;gap:6px}
-.adm .acc-act button.mini:not(#_){width:auto;white-space:nowrap;justify-content:center}
+.acc-th-act{text-align:center}
+.acc-act{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+.adm .acc-act button.mini:not(#_){width:100%;min-height:0;padding:6px 10px;font-size:13px;white-space:nowrap;justify-content:center}
 
 /* quem está acessando agora */
 .acc-online{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -3858,7 +3863,7 @@ html.as-full,html.as-full body{overflow:hidden}
 
 /* médio: some as colunas Cadastro e Situação (vão para baixo do nome) */
 @container (max-width:1100px){
- .acc-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) 96px 150px}
+ .acc-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) 104px 136px}
  .acc-row > .acc-cell[data-label="Cadastro"],.acc-row > .acc-cell[data-label="Situação"]{display:none}
  .acc-row.acc-th > span:nth-child(3),.acc-row.acc-th > span:nth-child(6){display:none}
  .acc-since{display:block}

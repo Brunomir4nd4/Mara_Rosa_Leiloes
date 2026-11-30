@@ -15,20 +15,18 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 //   Desembarque (Criador cadastrado na aba Fazenda) — aqui só aparece, não é editado.
 export default function RefugosBoard({ me, refugos }) {
   const isCriador = me.role === "CRIADOR";
-  const [filter, setFilter] = useState("ALL");
   const [q, setQ] = useState("");
 
   const heads = refugos.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const withMedia = refugos.filter((e) => (e.media ?? []).length).length;
   const unlinked = refugos.filter((e) => !e.ownerId).length;
 
+  // o Criador vem fixo da fazenda: não há mais filtro "com/sem criador", só a busca
   const shown = useMemo(() => refugos.filter((e) => {
-    if (filter === "NONE" && e.ownerId) return false;
-    if (filter === "LINKED" && !e.ownerId) return false;
     if (!q) return true;
     const t = q.toLowerCase();
     return [e.farm, e.ownerName, label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
-  }), [refugos, filter, q]);
+  }), [refugos, q]);
 
   const kpis = isCriador
     ? [{ l: "Refugos", v: refugos.length, h: "registros vinculados a você", hl: true }, { l: "Cabeças", v: heads, h: "no total" }, { l: "Com fotos/vídeos", v: withMedia, h: "registros com anexos" }]
@@ -52,12 +50,7 @@ export default function RefugosBoard({ me, refugos }) {
       </dl>
 
       {!isCriador && refugos.length > 0 && (
-        <div className="filters-top">
-          <div className="chips-row" role="group" aria-label="Filtrar refugos">
-            {[["ALL", "Todos", refugos.length], ["NONE", "Sem criador", unlinked], ["LINKED", "Com criador", refugos.length - unlinked]].map(([k, l, n]) => (
-              <button key={k} type="button" className={`kchip${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>{l} <em>{n}</em></button>
-            ))}
-          </div>
+        <div className="filters-top rf-tools">
           <input className="rf-search" type="search" placeholder="Fazenda, criador, motivo ou lote" aria-label="Buscar refugos" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       )}
@@ -70,7 +63,7 @@ export default function RefugosBoard({ me, refugos }) {
             : "Registre refugos na aba Desembarque escolhendo o tipo “Refugo”."}</p>
         </div>
       ) : shown.length === 0 ? (
-        <div className="empty-card"><strong>Nenhum refugo neste filtro</strong><p>Troque o filtro ou a busca.</p></div>
+        <div className="empty-card"><strong>Nenhum refugo encontrado</strong><p>Confira a busca: fazenda, criador, motivo ou número do lote.</p></div>
       ) : (
         <ul className="rf-list">
           {shown.map((e, i) => {
