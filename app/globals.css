@@ -675,6 +675,8 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
  background:var(--s2);border:1px solid var(--ln1);border-top:3px solid var(--y);border-radius:12px;
  box-shadow:0 24px 50px -12px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.4);transform-origin:top center;animation:sel-in .22s var(--ease) both;scrollbar-width:thin;scrollbar-color:var(--ln2) transparent}
 @keyframes sel-in{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+/* na top layer (popover) a lista fica presa à tela: até o JS posicionar, não fica no topo do documento */
+.sel-list:popover-open{position:fixed}
 .sel-list li{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:8px;color:var(--txt2);
  font:var(--sel-font);cursor:pointer;transition:background .15s,color .15s,padding .2s var(--ease)}
 .sel-list li::before{content:"";position:absolute;left:6px;top:50%;width:3px;height:0;border-radius:2px;background:var(--y);transform:translateY(-50%);transition:height .2s var(--ease)}

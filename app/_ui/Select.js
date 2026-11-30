@@ -28,21 +28,32 @@ export default function Select({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  // mantém a opção ativa visível ao navegar pelo teclado
-  useEffect(() => {
-    if (open && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
-
   // A lista abre na "top layer" do navegador (popover): fica por cima de tudo e não é cortada por
   // cartões com overflow nem presa por ancestrais com transform. Continua herdando o estilo do select.
   // Abre para baixo sempre que couber; só vira para cima se faltar espaço embaixo e houver mais em cima.
   const [pos, setPos] = useState(null);
   const up = Boolean(pos?.up);
 
+  // mantém a opção ativa visível ao navegar pelo teclado: rola só a lista (scrollIntoView rolaria a
+  // página) e só depois de posicionada (antes disso, na top layer, ela estaria no topo do documento)
+  useEffect(() => {
+    const l = list.current, li = l?.children[active];
+    if (!open || !pos || !li) return;
+    if (li.offsetTop < l.scrollTop) l.scrollTop = li.offsetTop;
+    else if (li.offsetTop + li.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = li.offsetTop + li.offsetHeight - l.clientHeight;
+  }, [open, active, pos]);
+
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     const l0 = list.current;
-    if (l0?.showPopover && !l0.matches(":popover-open")) l0.showPopover();
+    // navegador sem popover (Safari < 17): mantém a lista dentro do select, como antes
+    // (com position:fixed ela ficaria deslocada dentro de cartões com transform)
+    if (!l0?.showPopover) {
+      const r = btn.current?.getBoundingClientRect();
+      setPos({ up: Boolean(r && window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom) });
+      return;
+    }
+    if (!l0.matches(":popover-open")) l0.showPopover();
     const place = (e) => {
       if (e?.target === list.current) return; // rolagem dentro da própria lista
       const r = btn.current?.getBoundingClientRect();
@@ -79,7 +90,7 @@ export default function Select({
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
-      if (l0?.hidePopover && l0.matches(":popover-open")) l0.hidePopover();
+      if (l0.matches(":popover-open")) l0.hidePopover();
     };
   }, [open, within]);
 
