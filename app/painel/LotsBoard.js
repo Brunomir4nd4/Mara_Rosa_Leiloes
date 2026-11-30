@@ -9,6 +9,7 @@ import MediaGallery from "./MediaGallery";
 import { GtaBadge } from "./GtaAttach";
 import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
+import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -217,7 +218,7 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
 }
 
 /* ---------- Lote vinculado (com dados do desembarque e anexos) ---------- */
-function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked, total, byNumber, onMove }) {
+function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked, total, byNumber, onMove, api, onSplitRefugo }) {
   const s = summarize(entries);
   const refugo = lotIsRefugo(record);
   const [to, setTo] = useState("");
@@ -268,6 +269,9 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked, tot
             )}
             {(isRefugo(e) || e.media?.length > 0) && (
               <MediaGallery entry={e} onChange={onEntryChange} editable={!locked} compact />
+            )}
+            {api && onSplitRefugo && canSplitRefugo(e, record, locked) && (
+              <span className="ld-split"><SplitRefugo entry={e} lot={record} api={api} onDone={onSplitRefugo} compact /></span>
             )}
           </li>
         ))}
@@ -401,7 +405,7 @@ function CapacityDialog({ open, onClose, total, max, trailingFree, onChange }) {
 }
 
 /* ---------- Tela de lotes ---------- */
-export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque, locked = false, onMove }) {
+export default function LotsBoard({ lots, entries, farms, total, max, onLink, onUnlink, onResize, onEntryChange, goToDesembarque, locked = false, onMove, api, onSplitRefugo }) {
   // arrastar um lote vinculado para outro número (livre = muda; ocupado = troca)
   // Arraste próprio (mouse e toque): no mouse começa ao mover; no toque, segurando o lote ~0,3 s.
   const [drag, setDrag] = useState(null); // número do lote sendo arrastado
@@ -734,7 +738,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
               </header>
               {selRec ? (
                 <LinkedDetail record={selRec} entries={entriesOf(selRec)} onAskUnlink={() => setConfirming(true)} onEntryChange={onEntryChange} locked={locked}
-                  total={total} byNumber={byNumber} onMove={onMove ? moveTo : null} />
+                  total={total} byNumber={byNumber} onMove={onMove ? moveTo : null} api={api} onSplitRefugo={onSplitRefugo} />
               ) : locked ? (
                 <p className="lb-locked">Leilão finalizado: este lote ficou sem vínculo e não pode mais ser usado.</p>
               ) : (

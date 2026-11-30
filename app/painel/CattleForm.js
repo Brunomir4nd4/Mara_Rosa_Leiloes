@@ -10,6 +10,7 @@ import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
+import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useUnsavedChanges } from "./unsaved";
 
 // arrivedAt começa com a hora atual e segue o relógio até o usuário alterar (dateEdited)
@@ -70,7 +71,7 @@ const KIND_TABS = [
   { id: "REFUGO", label: "Refugo" },
 ];
 
-export default function CattleForm({ records, farms = [], lots = [], onAdd, onEntryChange, locked = false }) {
+export default function CattleForm({ records, farms = [], lots = [], onAdd, onEntryChange, locked = false, api, onSplitRefugo }) {
   const [form, setForm] = useState(EMPTY);
 
   // data e hora automáticas: acompanham o relógio enquanto o usuário não alterar
@@ -195,6 +196,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   const lastWithTruck = [...records].reverse().find((r) => r.plate);
   const lastTruck = lastWithTruck ? { driver: lastWithTruck.driver, truckModel: lastWithTruck.truckModel, plate: lastWithTruck.plate } : null;
   const lotByEntry = new Map(lots.flatMap((l) => l.entryIds.map((id) => [id, l.lot])));
+  const lotRecByEntry = new Map(lots.flatMap((l) => l.entryIds.map((id) => [id, l])));
   const errorCount = Object.keys(errors).length;
   const preview = form.sexType && !errors.ageMonths ? categoryOf(form.sexType, form.ageMonths) : null;
 
@@ -477,9 +479,17 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                   return (
                     <tr key={r.id} className={isRefugo(r) ? "row-refugo" : ""}>
                       <td>
-                        {isRefugo(r)
-                          ? <span className="kind-pill refugo" title={r.notes || undefined}>Refugo · {label(r.reason)}</span>
-                          : <span className="kind-pill">Normal</span>}
+                        <div className="kind-cell">
+                          {isRefugo(r)
+                            ? <span className="kind-pill refugo" title={r.notes || undefined}>Refugo · {label(r.reason)}</span>
+                            : <span className="kind-pill">Normal</span>}
+                          {isRefugo(r) && r.separatedFrom && (
+                            <small className="rf-from">Separado{r.separatedFrom.lot ? ` do lote ${String(r.separatedFrom.lot).padStart(2, "0")}` : " depois"}</small>
+                          )}
+                          {api && onSplitRefugo && canSplitRefugo(r, lotRecByEntry.get(r.id), locked) && (
+                            <SplitRefugo entry={r} lot={lotRecByEntry.get(r.id) ?? null} api={api} onDone={onSplitRefugo} compact />
+                          )}
+                        </div>
                       </td>
                       <td className="nowrap">{formatDateTime(r.arrivedAt ?? r.createdAt)}</td>
                       <td className="nowrap">

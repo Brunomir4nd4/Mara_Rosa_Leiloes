@@ -11,8 +11,10 @@ export async function GET(request) {
   if (denied) return denied;
   try {
     const list = await listRefugos(user.role === "CRIADOR" ? user.id : null);
-    // para o Criador, nada de dados internos da equipe (caminhão e GTA)
-    return json(user.role === "CRIADOR" ? list.map(({ driver, truckModel, plate, gta, ...e }) => e) : list);
+    // para o Criador, nada de dados internos da equipe (caminhão, GTA e quem da equipe separou o refugo)
+    const forCriador = ({ driver, truckModel, plate, gta, separatedFrom, ...e }) =>
+      ({ ...e, ...(separatedFrom ? { separatedFrom: { lot: separatedFrom.lot, at: separatedFrom.at } } : {}) });
+    return json(user.role === "CRIADOR" ? list.map(forCriador) : list);
   } catch (e) {
     return serverError(e);
   }
