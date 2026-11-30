@@ -15,20 +15,22 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 //   Desembarque (Criador cadastrado na aba Fazenda) — aqui só aparece, não é editado.
 export default function RefugosBoard({ me, refugos }) {
   const isCriador = me.role === "CRIADOR";
-  const [filter, setFilter] = useState("ALL");
   const [q, setQ] = useState("");
+  const [onlyUnlinked, setOnlyUnlinked] = useState(false); // atalho do número "Sem criador"
 
   const heads = refugos.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const withMedia = refugos.filter((e) => (e.media ?? []).length).length;
   const unlinked = refugos.filter((e) => !e.ownerId).length;
 
+  // o Criador vem fixo da fazenda: a busca (ignora espaços nas pontas; "sem criador" acha os sem dono)
+  // e o atalho do número "Sem criador" (para saber quais fazendas precisam de Criador na aba Fazenda)
   const shown = useMemo(() => refugos.filter((e) => {
-    if (filter === "NONE" && e.ownerId) return false;
-    if (filter === "LINKED" && !e.ownerId) return false;
-    if (!q) return true;
-    const t = q.toLowerCase();
-    return [e.farm, e.ownerName, label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
-  }), [refugos, filter, q]);
+    if (onlyUnlinked && e.ownerId) return false;
+    const t = q.trim().toLowerCase();
+    if (!t) return true;
+    return [e.farm, e.ownerId ? e.ownerName : "sem criador", label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
+  }), [refugos, q, onlyUnlinked]);
+  const showOnlyUnlinked = onlyUnlinked && unlinked > 0;
 
   const kpis = isCriador
     ? [{ l: "Refugos", v: refugos.length, h: "registros vinculados a você", hl: true }, { l: "Cabeças", v: heads, h: "no total" }, { l: "Com fotos/vídeos", v: withMedia, h: "registros com anexos" }]
@@ -47,17 +49,24 @@ export default function RefugosBoard({ me, refugos }) {
         {kpis.map((k, i) => (
           <div key={k.l} className={`kpi${k.hl ? " hl" : ""}${k.tone ? ` t-${k.tone}` : ""}`} style={{ "--i": i }}>
             <dt>{k.l}</dt><dd><CountUp value={k.v} /></dd><p>{k.h}</p>
+            {/* atalho: lista só os refugos sem criador */}
+            {k.l === "Sem criador" && !isCriador && unlinked > 0 && (
+              <button type="button" className="kpi-link" aria-pressed={showOnlyUnlinked} onClick={() => setOnlyUnlinked((v) => !v)}>
+                {showOnlyUnlinked ? "Ver todos" : "Ver quais"}
+              </button>
+            )}
           </div>
         ))}
       </dl>
 
       {!isCriador && refugos.length > 0 && (
-        <div className="filters-top">
-          <div className="chips-row" role="group" aria-label="Filtrar refugos">
-            {[["ALL", "Todos", refugos.length], ["NONE", "Sem criador", unlinked], ["LINKED", "Com criador", refugos.length - unlinked]].map(([k, l, n]) => (
-              <button key={k} type="button" className={`kchip${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>{l} <em>{n}</em></button>
-            ))}
-          </div>
+        <div className="filters-top rf-tools">
+          {showOnlyUnlinked && (
+            <p className="rf-only" role="status">
+              {unlinked === 1 ? "Mostrando só o refugo sem criador." : `Mostrando só os ${unlinked} refugos sem criador.`} Defina o Criador da fazenda na aba Fazenda.
+              <button type="button" className="linkbtn" onClick={() => setOnlyUnlinked(false)}>Ver todos</button>
+            </p>
+          )}
           <input className="rf-search" type="search" placeholder="Fazenda, criador, motivo ou lote" aria-label="Buscar refugos" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       )}
@@ -70,7 +79,7 @@ export default function RefugosBoard({ me, refugos }) {
             : "Registre refugos na aba Desembarque escolhendo o tipo “Refugo”."}</p>
         </div>
       ) : shown.length === 0 ? (
-        <div className="empty-card"><strong>Nenhum refugo neste filtro</strong><p>Troque o filtro ou a busca.</p></div>
+        <div className="empty-card"><strong>Nenhum refugo encontrado</strong><p>Confira a busca: fazenda, criador, motivo ou número do lote.</p></div>
       ) : (
         <ul className="rf-list">
           {shown.map((e, i) => {

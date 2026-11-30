@@ -157,7 +157,7 @@ export default function AccessPanel({ api, push }) {
             ) : (
               <ul className="acc-list" aria-label="Clientes">
                 <li className="acc-row acc-th" aria-hidden="true">
-                  <span>Cliente</span><span>Contato</span><span>Cadastro</span><span>Último acesso</span><span>Acessos</span><span>Situação</span><span />
+                  <span>Cliente</span><span>Contato</span><span>Cadastro</span><span>Último acesso</span><span>Acessos</span><span>Situação</span><span className="acc-th-act">Ações</span>
                 </li>
                 {shown.map((c) => {
                   const b = busy[c.id];
