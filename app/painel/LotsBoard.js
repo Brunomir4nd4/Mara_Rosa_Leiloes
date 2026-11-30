@@ -155,7 +155,7 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
         <span className="lk-n">2</span>
         <div className={`fld${submitted && errors.farm ? " has-err" : ""}`}>
           <label htmlFor="lk-farm">Fazenda</label>
-          <Select key={kind} id="lk-farm" value={farm} onChange={chooseFarm} options={farmOptions} placeholder="Selecione…"
+          <Select key={kind} id="lk-farm" value={farm} onChange={chooseFarm} options={farmOptions} placeholder="Selecione…" within=".detail-card"
             invalid={Boolean(submitted && errors.farm)} describedBy="lk-farm-err" />
           {submitted && errors.farm && <p className="ferr" id="lk-farm-err" role="alert">{errors.farm}</p>}
         </div>
