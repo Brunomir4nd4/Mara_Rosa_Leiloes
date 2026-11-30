@@ -16,17 +16,21 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 export default function RefugosBoard({ me, refugos }) {
   const isCriador = me.role === "CRIADOR";
   const [q, setQ] = useState("");
+  const [onlyUnlinked, setOnlyUnlinked] = useState(false); // atalho do número "Sem criador"
 
   const heads = refugos.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const withMedia = refugos.filter((e) => (e.media ?? []).length).length;
   const unlinked = refugos.filter((e) => !e.ownerId).length;
 
-  // o Criador vem fixo da fazenda: não há mais filtro "com/sem criador", só a busca
+  // o Criador vem fixo da fazenda: a busca (ignora espaços nas pontas; "sem criador" acha os sem dono)
+  // e o atalho do número "Sem criador" (para saber quais fazendas precisam de Criador na aba Fazenda)
   const shown = useMemo(() => refugos.filter((e) => {
-    if (!q) return true;
-    const t = q.toLowerCase();
-    return [e.farm, e.ownerName, label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
-  }), [refugos, q]);
+    if (onlyUnlinked && e.ownerId) return false;
+    const t = q.trim().toLowerCase();
+    if (!t) return true;
+    return [e.farm, e.ownerId ? e.ownerName : "sem criador", label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
+  }), [refugos, q, onlyUnlinked]);
+  const showOnlyUnlinked = onlyUnlinked && unlinked > 0;
 
   const kpis = isCriador
     ? [{ l: "Refugos", v: refugos.length, h: "registros vinculados a você", hl: true }, { l: "Cabeças", v: heads, h: "no total" }, { l: "Com fotos/vídeos", v: withMedia, h: "registros com anexos" }]
@@ -45,12 +49,24 @@ export default function RefugosBoard({ me, refugos }) {
         {kpis.map((k, i) => (
           <div key={k.l} className={`kpi${k.hl ? " hl" : ""}${k.tone ? ` t-${k.tone}` : ""}`} style={{ "--i": i }}>
             <dt>{k.l}</dt><dd><CountUp value={k.v} /></dd><p>{k.h}</p>
+            {/* atalho: lista só os refugos sem criador */}
+            {k.l === "Sem criador" && !isCriador && unlinked > 0 && (
+              <button type="button" className="kpi-link" aria-pressed={showOnlyUnlinked} onClick={() => setOnlyUnlinked((v) => !v)}>
+                {showOnlyUnlinked ? "Ver todos" : "Ver quais"}
+              </button>
+            )}
           </div>
         ))}
       </dl>
 
       {!isCriador && refugos.length > 0 && (
         <div className="filters-top rf-tools">
+          {showOnlyUnlinked && (
+            <p className="rf-only" role="status">
+              {unlinked === 1 ? "Mostrando só o refugo sem criador." : `Mostrando só os ${unlinked} refugos sem criador.`} Defina o Criador da fazenda na aba Fazenda.
+              <button type="button" className="linkbtn" onClick={() => setOnlyUnlinked(false)}>Ver todos</button>
+            </p>
+          )}
           <input className="rf-search" type="search" placeholder="Fazenda, criador, motivo ou lote" aria-label="Buscar refugos" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       )}
