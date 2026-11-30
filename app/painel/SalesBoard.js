@@ -155,6 +155,31 @@ export default function SalesBoard({ api }) {
             )}
           </section>
 
+          {/* ===== Refugos vendidos à parte (fora da pista: não entram no Total vendido) ===== */}
+          {data.refugos?.rows.length > 0 && (
+            <section className="sl-card sl-refugos">
+              <h2>Refugos vendidos à parte</h2>
+              <p className="sl-sub">Vendidos fora da pista (destino registrado na aba Refugos). Não entram no Total vendido.</p>
+              <div className="sl-rows">
+                <div className="sl-row sl-th" aria-hidden="true">
+                  <span>Data</span><span>Motivo</span><span>Fazenda · gado</span><span>Comprador</span><span className="n">Valor</span>
+                </div>
+                {data.refugos.rows.map((x) => (
+                  <article key={x.id} className="sl-row">
+                    <span className="sl-date" data-l="Data">{fmtDay(x.date)}</span>
+                    <span className="sl-lot"><em className="pill p-refugo">{label(x.reason)}</em></span>
+                    <span className="sl-farm"><b>{x.farm}</b><small>{x.title} · {label(x.breed)}</small></span>
+                    <span className="sl-buyer"><b>{x.buyer || "—"}</b><small>{x.auctionName}</small></span>
+                    <span className="sl-val n"><b>{brl(x.value)}</b><small>{x.quantity ? `${brl(Math.round(x.value / x.quantity))}/cab.` : ""}</small></span>
+                  </article>
+                ))}
+                <div className="sl-row sl-tot">
+                  <span>Total</span><span /><span>{fmt(data.refugos.heads)} {data.refugos.heads === 1 ? "cabeça" : "cabeças"}</span><span /><span className="n"><b>{brl(data.refugos.total)}</b></span>
+                </div>
+              </div>
+            </section>
+          )}
+
           {data.byBuyer.length > 0 && (
             <div className="sl-cols">
               <section className="sl-card">

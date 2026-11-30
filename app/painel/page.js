@@ -451,7 +451,8 @@ export default function PainelPage() {
         <p className="dsub">{section.sub}</p>
         {!loading && me && ["cattle", "lots", "pista", "pickup"].includes(active) && (
           <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction}
-            canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active} />
+            canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active}
+            refugosNoRecinto={entries.filter((e) => e.kind === "REFUGO" && !e.destino).length} />
         )}
         {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} />}
         {loadError && (
@@ -477,7 +478,8 @@ export default function PainelPage() {
                 goToPista={can("pista") ? () => goTo("pista") : undefined} />
             )}
             {active === "refugos" && can("refugos") && (
-              <RefugosBoard me={me} refugos={refugos} />
+              <RefugosBoard me={me} refugos={refugos} api={api}
+                onRefugoChange={(e) => { setRefugos((l) => l.map((x) => (x.id === e.id ? { ...x, ...e, lot: x.lot } : x))); updateEntry(e); }} />
             )}
             {active === "vendas" && can("vendas") && <SalesBoard api={api} />}
             {active === "chat" && can("chat") && (

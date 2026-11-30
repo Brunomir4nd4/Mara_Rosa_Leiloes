@@ -4089,3 +4089,73 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .rf-own-av{margin-top:2px}
 .rf-own-main .rf-own-badge{align-self:flex-start;margin:6px 0 4px}
 @media (max-width:620px){.rf-own{flex-wrap:nowrap}}
+
+/* ---------- Destino do refugo (RefugoDestino.js): resumo no cartão + formulário ---------- */
+.rd{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--ln1);border-left:4px solid var(--mut2);background:var(--s1)}
+.rd-recinto{border-left-color:#ff8a3d;background:linear-gradient(90deg,rgba(255,138,61,.08),transparent 60%),var(--s1)}
+.rd-devolvido{border-left-color:#3ecf8e}
+.rd-vendido{border-left-color:var(--y)}
+.rd-abate{border-left-color:var(--mut)}
+.rd-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.rd-k{color:var(--mut2);font:800 10px var(--font-display),sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.rd-main strong{color:var(--w);font:800 17px/1.2 var(--font-display),sans-serif}
+.rd-sub{color:var(--mut);font-size:13px;line-height:1.5}
+.rd-sub b{color:var(--w)}
+.rd-notes{color:var(--txt2);font-size:13px;font-style:italic}
+.plate-tag.sm{padding:0 5px;border-top-width:3px;font-size:11px}
+.dash button.rd-btn:not(#_){flex:none;width:auto;min-height:0;padding:8px 12px;clip-path:none;border-radius:8px;border:1px solid var(--ln2);background:var(--s2);color:var(--w);
+ font:800 13px var(--font-display),sans-serif;letter-spacing:.04em;white-space:nowrap;transform:none;filter:none;box-shadow:none}
+.dash button.rd-btn:not(#_):hover:not(:disabled){border-color:var(--y-ink);background:var(--s3)}
+.rd-recinto .dash button.rd-btn:not(#_),.dash .rd-recinto button.rd-btn:not(#_){border-color:#ff8a3d;background:#ff8a3d;color:var(--k)}
+@media (max-width:520px){.rd{flex-direction:column;align-items:stretch}.dash button.rd-btn:not(#_){width:100%}}
+
+/* formulário do destino (base .cap das caixas de lotes) */
+.dash .cap.rdd{width:min(620px,94vw);border-top-color:#ff8a3d;max-height:92vh;overflow:auto}
+.dash .rdd .fld{margin-bottom:14px}
+.dash .rdd .fld label .opt{color:var(--mut2);font-weight:500}
+.dash .rdd button.cap-x:not(#_){width:34px;height:34px;padding:0;clip-path:none;border:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--mut2);transform:none;filter:none;box-shadow:none}
+.dash .rdd button.cap-x:not(#_):hover:not(:disabled){background:var(--ln1);color:var(--w)}
+.rdd-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;border:0}
+.rdd-opts legend{margin-bottom:8px;color:var(--w);font:800 14px var(--font-display),sans-serif;letter-spacing:.04em}
+.rdd-opts .ferr,.rdd-opts .hint{grid-column:1/-1;margin:0}
+.dash .rdd label.rdd-opt{position:relative;display:flex;flex-direction:column;gap:4px;margin:0;padding:12px;border-radius:10px;border:1.5px solid var(--ln2);background:var(--s1);cursor:pointer;transition:border-color .2s,background .2s}
+.rdd-opt input{position:absolute;opacity:0;pointer-events:none}
+.rdd-opt strong{color:var(--w);font:800 15px/1.2 var(--font-display),sans-serif}
+.rdd-opt span{color:var(--mut);font:500 12.5px/1.4 var(--font-body),sans-serif;letter-spacing:0;text-transform:none}
+.dash .rdd label.rdd-opt:hover{border-color:var(--ln3,#888)}
+.dash .rdd label.rdd-opt.on{border-color:#ff8a3d;background:rgba(255,138,61,.1)}
+.dash .rdd label.rdd-opt.rdd-devolvido.on{border-color:#3ecf8e;background:rgba(62,207,142,.1)}
+.dash .rdd label.rdd-opt.rdd-vendido.on{border-color:var(--y);background:rgba(var(--y-rgb),.1)}
+.dash .rdd label.rdd-opt:has(input:focus-visible){outline:3px solid var(--w);outline-offset:2px}
+.rdd .truck-box{margin-bottom:14px}
+.dash .rdd .truck-box>.tb-grid{grid-template-columns:1fr 1fr}
+.dash .rdd .truck-box>.tb-grid>.fld:last-child{grid-column:1/-1}
+.dash .rdd .gta-row{grid-template-columns:1fr}
+.rdd-sale{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px}
+.dash .rdd .cap-actions{flex-wrap:wrap}
+.dash .rdd .cap-actions button:not(#_){width:auto;min-height:0;padding:11px 18px;clip-path:none;border-radius:8px;font:800 15px var(--font-display),sans-serif;letter-spacing:.05em;transform:none;filter:none;box-shadow:none}
+.dash .rdd .cap-actions button.ghost:not(#_){border:1px solid var(--ln2);background:none;color:var(--w)}
+.dash .rdd .cap-actions button.ghost:not(#_):hover:not(:disabled){background:var(--s3)}
+.dash .rdd .cap-actions button.rdd-undo:not(#_){margin-right:auto;border-color:transparent;color:var(--mut)}
+.dash .rdd .cap-actions button.rdd-undo:not(#_):hover:not(:disabled){color:#ff9d93;background:rgba(255,107,94,.1)}
+.dash .rdd .cap-actions button.danger:not(#_){border:1px solid #ff8a3d;background:#ff8a3d;color:var(--k)}
+.dash .rdd .cap-actions button.danger:not(#_):hover:not(:disabled){background:#ff9a52}
+.dash .rdd .cap-actions button:not(#_):disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:560px){
+ .rdd-opts{grid-template-columns:1fr}
+ .rdd-sale{grid-template-columns:1fr}
+ .dash .rdd .truck-box>.tb-grid{grid-template-columns:1fr}
+ .dash .rdd .cap-actions{flex-direction:column-reverse}
+ .dash .rdd .cap-actions button:not(#_){width:100%}
+ .dash .rdd .cap-actions button.rdd-undo:not(#_){margin-right:0}
+}
+
+/* Vendas: refugos vendidos à parte (quadro próprio, fora do Total vendido) */
+.sl-sub{margin:-6px 0 10px;color:var(--mut);font-size:13px}
+.sl-refugos{border-left:4px solid #ff8a3d}
+.sl .pill.p-refugo{background:rgba(255,138,61,.16);color:#ff9a52;text-transform:none;letter-spacing:.02em}
+[data-theme="light"] .sl .pill.p-refugo{color:#b4520f}
+.sl-row.sl-tot{border-bottom:0;color:var(--mut);font:800 13px var(--font-display),sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.sl-row.sl-tot b{color:var(--w);font-size:16px}
+.rp-note{margin:-4px 0 10px;color:var(--soft);font-size:12px;text-align:center}
+@media (max-width:900px){.sl-row.sl-tot>span:empty{display:none}}

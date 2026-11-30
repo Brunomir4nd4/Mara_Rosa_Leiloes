@@ -63,7 +63,7 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
   );
 }
 
-export default function AuctionBar({ auctions, current, onChoose, onSave, canManage, busy, push, tab }) {
+export default function AuctionBar({ auctions, current, onChoose, onSave, canManage, busy, push, tab, refugosNoRecinto = 0 }) {
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null); // null | { } novo | auction (editar)
@@ -90,7 +90,9 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
   async function finish() {
     const ok = await confirm({
       title: `Finalizar o leilão "${current.name}"?`,
-      message: "Depois de finalizado ele NÃO pode ser reaberto nem alterado: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar.",
+      message: "Depois de finalizado ele NÃO pode ser reaberto nem alterado: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar."
+        // refugo sem destino: depois de finalizar não dá mais para registrar (fica "no recinto" para sempre)
+        + (refugosNoRecinto ? `\n\nAtenção: ${refugosNoRecinto === 1 ? "1 refugo ainda está" : `${refugosNoRecinto} refugos ainda estão`} no recinto, sem destino. Registre na aba Refugos antes de finalizar: depois não será possível.` : ""),
       confirmLabel: "Finalizar leilão",
     });
     if (!ok) return;
