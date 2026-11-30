@@ -5,6 +5,7 @@ import { REFUGO_REASONS, label } from "../../lib/catalog";
 import NumberStepper from "../_ui/NumberStepper";
 import Select from "../_ui/Select";
 import Icon from "../_ui/Icon";
+import { MediaPicker, uploadMedia } from "./MediaGallery";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -14,8 +15,8 @@ export function canSplitRefugo(entry, lot, locked) {
   return !lot?.pista?.status || lot.pista.status === "AGUARDANDO";
 }
 
-// Botão "Separar refugo" + formulário (quantas cabeças, motivo e observação).
-// onDone recebe { refugo, entry, lot, removedLot, all } da API.
+// Botão "Separar refugo" + formulário (quantas cabeças, motivo, observação e fotos/vídeos).
+// onDone recebe { refugo, entry, lot, removedLot, all } da API, mais { mediaSent, mediaFailed } dos anexos.
 export default function SplitRefugo({ entry, lot, api, onDone, compact = false }) {
   const [open, setOpen] = useState(false);
   return (
@@ -37,6 +38,8 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [files, setFiles] = useState([]); // fotos e vídeos: enviados para o refugo logo depois de separar
+  const [uploading, setUploading] = useState(null); // { done, total, progress }
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const n = Number(quantity);
@@ -61,23 +64,37 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ quantity: n, reason, notes: notes.trim() }),
       });
-      onDone(r);
+      // anexos: um por vez, no registro do refugo; se algum falhar, os outros seguem e o aviso diz qual reenviar
+      let refugo = r.refugo;
+      const failed = [];
+      for (const [i, f] of files.entries()) {
+        setUploading({ done: i, total: files.length, progress: 0 });
+        try {
+          refugo = await uploadMedia(refugo.id, f, (p) => setUploading({ done: i, total: files.length, progress: p }));
+        } catch (err) {
+          failed.push(`${f.name} (${err.message})`);
+        }
+      }
+      onDone({ ...r, refugo, mediaSent: files.length - failed.length, mediaFailed: failed });
       ref.current?.close();
     } catch (e) {
       setServerError(e.message);
       setSaving(false);
+      setUploading(null);
     }
   }
 
+  const close = () => { if (!saving) ref.current?.close(); };
+
   return (
-    <dialog ref={ref} className="cap rfs" onClose={onClose} aria-labelledby="rfs-title">
+    <dialog ref={ref} className="cap rfs" onClose={onClose} onCancel={(e) => saving && e.preventDefault()} aria-labelledby="rfs-title">
       <form onSubmit={submit} noValidate className="cap-form">
         <header className="cap-head">
           <div>
             <h3 id="rfs-title">Separar refugo</h3>
             <p>{entry.farm} · {total} {total === 1 ? "cabeça" : "cabeças"}{lot ? <> no lote <b>{pad(lot.lot)}</b></> : " sem lote"}</p>
           </div>
-          <button type="button" className="cap-x" onClick={() => ref.current?.close()} aria-label="Fechar"><Icon name="x" /></button>
+          <button type="button" className="cap-x" onClick={close} disabled={saving} aria-label="Fechar"><Icon name="x" /></button>
         </header>
 
         <div className={`fld${show("quantity") ? " has-err" : ""}`}>
@@ -109,6 +126,11 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
           {show("notes") && <p className="ferr" id="rfs-notes-err" role="alert">{errors.notes}</p>}
         </div>
 
+        <div className="fld rfs-media">
+          <span className="lbl">Fotos e vídeos do refugo <span className="opt">(opcional)</span></span>
+          <MediaPicker files={files} onChange={setFiles} />
+        </div>
+
         {valid && (
           <div className="rfs-preview">
             <strong>{n} {n === 1 ? "cabeça vai" : "cabeças vão"} para o refugo · {label(reason)}</strong>
@@ -116,15 +138,24 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
               {whole
                 ? lot ? (lotGoesAway ? `O lote ${pad(lot.lot)} fica vazio e é desvinculado (o número fica livre).` : `O registro sai do lote ${pad(lot.lot)}.`) : "O registro inteiro passa a ser refugo."
                 : `Ficam ${total - n} ${total - n === 1 ? "cabeça" : "cabeças"} no registro${lot ? ` e no lote ${pad(lot.lot)}` : ""}.`}
-              {" "}O refugo fica com o Criador da fazenda e não vai para o catálogo nem para a pista. Fotos e vídeos podem ser anexados depois, no Desembarque.
+              {" "}O refugo fica com o Criador da fazenda e não vai para o catálogo nem para a pista.
+              {files.length
+                ? ` ${files.length === 1 ? "1 foto/vídeo vai" : `${files.length} fotos/vídeos vão`} junto com o refugo.`
+                : " Fotos e vídeos também podem ser anexados depois, no Desembarque."}
             </span>
           </div>
         )}
 
+        {uploading && (
+          <div className="up-status" role="status">
+            Refugo separado. Enviando anexo {uploading.done + 1} de {uploading.total}… {uploading.progress}%
+            <span className="up-bar"><span style={{ width: `${uploading.progress}%` }} /></span>
+          </div>
+        )}
         {serverError && <p className="ferr" role="alert">{serverError}</p>}
         <div className="cap-actions">
-          <button type="button" className="ghost" onClick={() => ref.current?.close()}>Cancelar</button>
-          <button type="submit" className="danger" disabled={saving}>{saving ? "Separando…" : "Separar refugo"}</button>
+          <button type="button" className="ghost" onClick={close} disabled={saving}>Cancelar</button>
+          <button type="submit" className="danger" disabled={saving}>{saving ? (uploading ? "Enviando anexos…" : "Separando…") : "Separar refugo"}</button>
         </div>
       </form>
     </dialog>
