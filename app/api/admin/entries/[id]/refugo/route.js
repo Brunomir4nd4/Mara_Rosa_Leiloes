@@ -28,7 +28,9 @@ export async function POST(request, { params }) {
   try {
     const r = await splitRefugo(id, { quantity, reason: b.reason, notes }, { id: user.id, name: user.name });
     // lote que ficou vazio foi desvinculado: o vídeo dele não tem mais dono
-    if (r.removedLot?.video) await removeLotVideo(r.removedLot.video);
+    if (r.removedLot?.video) {
+      try { await removeLotVideo(r.removedLot.video); } catch (err) { console.error("Separar refugo: não foi possível apagar o vídeo do lote", r.removedLot.lot, "-", err?.message); }
+    }
     const from = r.refugo.separatedFrom?.lot ? ` do lote ${r.refugo.separatedFrom.lot}` : "";
     await logEvent({
       type: "entry.refugo_split", request, user,
