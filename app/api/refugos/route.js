@@ -20,8 +20,10 @@ export async function GET(request) {
       return d;
     };
     const withDestino = (e) => (e.destino ? { ...e, destino: destinoFor(e.destino) } : e);
-    // para o Criador, nada de dados internos da equipe (caminhão e GTA)
-    return json(user.role === "CRIADOR" ? list.map(({ driver, truckModel, plate, gta, ...e }) => withDestino(e)) : list.map(withDestino));
+    // para o Criador, nada de dados internos da equipe (caminhão, GTA e quem da equipe separou o refugo)
+    const forCriador = ({ driver, truckModel, plate, gta, separatedFrom, ...e }) =>
+      withDestino({ ...e, ...(separatedFrom ? { separatedFrom: { lot: separatedFrom.lot, at: separatedFrom.at } } : {}) });
+    return json(user.role === "CRIADOR" ? list.map(forCriador) : list.map(withDestino));
   } catch (e) {
     return serverError(e);
   }

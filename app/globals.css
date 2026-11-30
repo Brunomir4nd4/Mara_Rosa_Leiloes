@@ -4090,6 +4090,35 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .rf-own-main .rf-own-badge{align-self:flex-start;margin:6px 0 4px}
 @media (max-width:620px){.rf-own{flex-wrap:nowrap}}
 
+/* ---------- Separar refugo (SplitRefugo.js): botão no Desembarque e nos Lotes + formulário ---------- */
+.dash button.rfs-open:not(#_){display:inline-flex;align-items:center;gap:6px;width:auto;min-height:0;padding:6px 11px;clip-path:none;border-radius:8px;border:1px solid rgba(255,138,61,.55);
+ background:rgba(255,138,61,.08);color:#ff9a52;font:700 13px var(--font-display),sans-serif;letter-spacing:.03em;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s;transform:none;filter:none;box-shadow:none}
+.dash button.rfs-open:not(#_):hover:not(:disabled){background:rgba(255,138,61,.18);border-color:#ff8a3d;transform:none;filter:none}
+.dash button.rfs-open.sm:not(#_){padding:3px 8px;font-size:12px}
+.dash button.rfs-open .ico{flex:none}
+[data-theme="light"] .dash button.rfs-open:not(#_){color:#b4520f;border-color:rgba(180,82,15,.45);background:rgba(255,138,61,.1)}
+.ld-split{align-self:flex-start;margin-top:2px}
+.kind-cell{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.rf-from{display:block;margin-top:2px;color:var(--mut2);font-size:12px}
+/* formulário (usa a base .cap das caixas de lotes, com o laranja do refugo) */
+.dash .cap.rfs{border-top-color:#ff8a3d}
+.dash .rfs .fld{margin-bottom:14px}
+.dash .rfs .fld label .opt{color:var(--mut2);font-weight:500}
+.dash .rfs button.cap-x:not(#_){width:34px;height:34px;padding:0;clip-path:none;border:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--mut2);font-size:14px;transform:none;filter:none;box-shadow:none}
+.dash .rfs button.cap-x:not(#_):hover:not(:disabled){background:var(--ln1);color:var(--w)}
+.dash .rfs .cap-chips button:not(#_){width:auto;min-height:0;padding:8px 13px;clip-path:none;border-radius:999px;border:1px solid var(--ln2);background:var(--s2);color:var(--w);font:800 15px var(--font-display),sans-serif;letter-spacing:.04em;transition:all .2s;transform:none;filter:none;box-shadow:none}
+.dash .rfs .cap-chips button:not(#_):hover:not(:disabled){border-color:#ff8a3d;background:var(--s3)}
+.dash .rfs .cap-chips button.on:not(#_){background:#ff8a3d;border-color:#ff8a3d;color:var(--k)}
+.rfs-preview{display:flex;flex-direction:column;gap:4px;margin:6px 0 4px;padding:12px 14px;border-radius:10px;background:var(--s0);border:1px solid var(--ln1);border-left:4px solid #ff8a3d;animation:ferr-in .3s var(--ease) both}
+.rfs-preview strong{font:800 17px/1.25 var(--font-display),sans-serif;color:var(--w)}
+.rfs-preview span{color:var(--mut);font-size:14px;line-height:1.45}
+.dash .rfs .cap-actions button:not(#_){width:auto;min-height:0;padding:11px 20px;clip-path:none;border-radius:8px;font:800 16px var(--font-display),sans-serif;letter-spacing:.06em;transition:background .2s,color .2s;transform:none;filter:none;box-shadow:none}
+.dash .rfs .cap-actions button.ghost:not(#_){border:1px solid var(--ln2);background:none;color:var(--w)}
+.dash .rfs .cap-actions button.ghost:not(#_):hover:not(:disabled){background:var(--s3)}
+.dash .rfs .cap-actions button.danger:not(#_){border:1px solid #ff8a3d;background:#ff8a3d;color:var(--k)}
+.dash .rfs .cap-actions button.danger:not(#_):hover:not(:disabled){background:#ff9a52}
+.dash .rfs .cap-actions button:not(#_):disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:480px){.dash .rfs .cap-actions{flex-direction:column-reverse}.dash .rfs .cap-actions button:not(#_){width:100%}}
 /* ---------- Destino do refugo (RefugoDestino.js): resumo no cartão + formulário ---------- */
 .rd{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--ln1);border-left:4px solid var(--mut2);background:var(--s1)}
 .rd-recinto{border-left-color:#ff8a3d;background:linear-gradient(90deg,rgba(255,138,61,.08),transparent 60%),var(--s1)}

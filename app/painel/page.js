@@ -225,6 +225,22 @@ export default function PainelPage() {
   // registro atualizado (ex.: anexos de foto/vídeo adicionados ou removidos)
   const updateEntry = (entry) => setEntries((l) => l.map((x) => (x.id === entry.id ? entry : x)));
 
+  // Separar refugo (Desembarque ou Lotes): o registro original muda (ou vira refugo), nasce o refugo e o lote perde as cabeças
+  function splitRefugo({ refugo, entry, lot, removedLot }) {
+    setEntries((l) => {
+      const next = l.map((x) => (x.id === refugo.id ? refugo : entry && x.id === entry.id ? entry : x));
+      return next.some((x) => x.id === refugo.id) ? next : [...next, refugo];
+    });
+    if (lot) setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
+    if (removedLot) setLots((l) => l.filter((x) => x.id !== removedLot.id));
+    const n = refugo.quantity;
+    const from = refugo.separatedFrom?.lot ? ` do lote ${pad(refugo.separatedFrom.lot)}` : "";
+    push({
+      title: `${n} ${n === 1 ? "cabeça separada" : "cabeças separadas"} como refugo`,
+      message: `${refugo.farm}${from}. ${removedLot ? `O lote ${pad(removedLot.lot)} ficou vazio e foi desvinculado. ` : ""}${refugo.ownerName ? `Fica com o Criador ${refugo.ownerName}.` : "A fazenda não tem Criador: só a equipe vê."} Anexe fotos e vídeos no Desembarque.`,
+    });
+  }
+
   async function linkLot(data) {
     try {
       const lot = await post("/api/admin/lots", { ...data, auctionId });
@@ -467,10 +483,10 @@ export default function PainelPage() {
           <>
             {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} onEdit={editFarm} />}
             {/* key = leilão: ao trocar de leilão (já confirmado), os formulários começam vazios no leilão novo */}
-            {active === "cattle" && <CattleForm key={auctionId} records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} />}
+            {active === "cattle" && <CattleForm key={auctionId} records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} api={api} onSplitRefugo={splitRefugo} />}
             {active === "lots" && (
               <LotsBoard key={auctionId} lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
-                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} onMove={moveLot}
+                onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} onMove={moveLot} api={api} onSplitRefugo={splitRefugo}
                 goToDesembarque={() => goTo("cattle")} />
             )}
             {active === "pickup" && (

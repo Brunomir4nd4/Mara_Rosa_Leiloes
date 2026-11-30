@@ -96,6 +96,9 @@ export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
                   <div><dt>Qualidade</dt><dd>{label(e.quality)}</dd></div>
                 </dl>
                 {e.notes && <p className="rf-notes"><b>Observações:</b> {e.notes}</p>}
+                {e.separatedFrom && (
+                  <p className="rf-from">Separado{e.separatedFrom.lot ? ` do lote ${pad(e.separatedFrom.lot)}` : " do desembarque"} em {fmtDate(e.separatedFrom.at)}{!isCriador && e.separatedFrom.byName ? ` por ${e.separatedFrom.byName}` : ""}</p>
+                )}
                 <MediaGallery entry={e} compact />
                 <RefugoDestino entry={e} me={me} api={api} onChange={onRefugoChange} />
                 {!isCriador && (
