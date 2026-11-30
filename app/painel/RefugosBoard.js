@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Icon from "../_ui/Icon";
 import MediaGallery from "./MediaGallery";
+import RefugoDestino from "./RefugoDestino";
+import { destinoOf } from "../../lib/refugo-destino";
 import { CountUp } from "./Kpis";
 import { categoryLabel, categoryOf, label } from "../../lib/catalog";
 
@@ -13,7 +15,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 // - Criador: vê só os refugos vinculados a ele.
 // - Equipe (TI, Administrativo, Curral): vê todos. O Criador (dono) é FIXO: vem da fazenda informada no
 //   Desembarque (Criador cadastrado na aba Fazenda) — aqui só aparece, não é editado.
-export default function RefugosBoard({ me, refugos }) {
+export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
   const isCriador = me.role === "CRIADOR";
   const [q, setQ] = useState("");
   const [onlyUnlinked, setOnlyUnlinked] = useState(false); // atalho do número "Sem criador"
@@ -21,6 +23,8 @@ export default function RefugosBoard({ me, refugos }) {
   const heads = refugos.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const withMedia = refugos.filter((e) => (e.media ?? []).length).length;
   const unlinked = refugos.filter((e) => !e.ownerId).length;
+  // ainda no recinto (sem destino) nos leilões em andamento: é o que a equipe precisa resolver
+  const inYard = refugos.filter((e) => destinoOf(e) === "RECINTO" && !e.locked).reduce((t, e) => t + (Number(e.quantity) || 0), 0);
 
   // o Criador vem fixo da fazenda: a busca (ignora espaços nas pontas; "sem criador" acha os sem dono)
   // e o atalho do número "Sem criador" (para saber quais fazendas precisam de Criador na aba Fazenda)
@@ -34,7 +38,7 @@ export default function RefugosBoard({ me, refugos }) {
 
   const kpis = isCriador
     ? [{ l: "Refugos", v: refugos.length, h: "registros vinculados a você", hl: true }, { l: "Cabeças", v: heads, h: "no total" }, { l: "Com fotos/vídeos", v: withMedia, h: "registros com anexos" }]
-    : [{ l: "Refugos", v: refugos.length, h: "registros no recinto", hl: true }, { l: "Cabeças", v: heads, h: "com problema" }, { l: "Sem criador", v: unlinked, h: "falta vincular", tone: "warn" }, { l: "Com fotos/vídeos", v: withMedia, h: "registros com anexos", tone: "info" }];
+    : [{ l: "Refugos", v: refugos.length, h: "registros no recinto", hl: true }, { l: "Cabeças", v: heads, h: "com problema" }, { l: "Sem criador", v: unlinked, h: "falta vincular", tone: "warn" }, { l: "No recinto", v: inYard, h: inYard === 1 ? "cabeça sem destino" : "cabeças sem destino", tone: "info" }];
 
   return (
     <div className="rf">
@@ -105,6 +109,7 @@ export default function RefugosBoard({ me, refugos }) {
                   <p className="rf-from">Separado{e.separatedFrom.lot ? ` do lote ${pad(e.separatedFrom.lot)}` : " do desembarque"} em {fmtDate(e.separatedFrom.at)}{!isCriador && e.separatedFrom.byName ? ` por ${e.separatedFrom.byName}` : ""}</p>
                 )}
                 <MediaGallery entry={e} compact />
+                <RefugoDestino entry={e} me={me} api={api} onChange={onRefugoChange} />
                 {!isCriador && (
                   // Criador fixo: vem da fazenda do desembarque (não é editado aqui)
                   <div className={`rf-own${e.ownerId ? "" : " none"}`}>

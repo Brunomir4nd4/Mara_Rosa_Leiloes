@@ -134,6 +134,35 @@ export default async function VendasPage({ searchParams }) {
           )}
         </section>
 
+        {r.refugos.rows.length > 0 && (
+          <section className="rp-sec">
+            <h2><Spark /> Refugos vendidos à parte <Spark /></h2>
+            <p className="rp-note">Vendidos fora da pista. Não entram no Total vendido.</p>
+            <table className="rp-table">
+              <thead>
+                <tr><th>Data</th><th>Fazenda</th><th className="n">Qtd.</th><th>Gado</th><th>Motivo</th><th className="n">Valor</th><th className="n">Por cabeça</th><th>Comprador</th></tr>
+              </thead>
+              <tbody>
+                {r.refugos.rows.map((x) => (
+                  <tr key={x.id}>
+                    <td>{fmtDay(x.date)}</td>
+                    <td>{x.farm}</td>
+                    <td className="n">{x.quantity}</td>
+                    <td>{x.title}</td>
+                    <td>{label(x.reason)}</td>
+                    <td className="n strong">{brl(x.value)}</td>
+                    <td className="n">{x.quantity ? brl(Math.round(x.value / x.quantity)) : ""}</td>
+                    <td>{x.buyer}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><td colSpan={2}>Totais</td><td className="n">{fmt(r.refugos.heads)}</td><td colSpan={2} /><td className="n strong">{brl(r.refugos.total)}</td><td colSpan={2} /></tr>
+              </tfoot>
+            </table>
+          </section>
+        )}
+
         <section className="rp-sec rp-cols">
           <div>
             <h3>Por comprador</h3>

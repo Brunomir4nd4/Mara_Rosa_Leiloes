@@ -3,6 +3,7 @@ import { removeMediaFile } from "../../../../../../../lib/files";
 import { fail, json, requireUser, serverError } from "../../../../../../../lib/api";
 import { logEvent } from "../../../../../../../lib/logs";
 import { STAFF } from "../../../../../../../lib/roles";
+import { entryForRole } from "../../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function DELETE(request, { params }) {
       message: `${user.name} removeu ${removed.kind === "photo" ? "uma foto" : "um vídeo"} do desembarque da fazenda ${entry.farm}`,
       meta: { entryId: id, farm: entry.farm, file: removed.file, name: removed.name, kind: removed.kind, size: removed.size },
     });
-    return json(entry);
+    return json(entryForRole(entry, user.role));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

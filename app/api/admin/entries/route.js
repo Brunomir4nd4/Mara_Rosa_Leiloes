@@ -1,8 +1,9 @@
 import { addEntry, listEntries, resolveAuction } from "../../../../lib/db";
 import { BREEDS, ENTRY_KINDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES } from "../../../../lib/catalog";
-import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
 import { STAFF } from "../../../../lib/roles";
+import { entryForRole } from "../../../../lib/refugo-destino";
 import { arrivalError } from "../../../../lib/datetime";
 import { gtaError, normalizeGta, normalizeTransport, transportErrors } from "../../../../lib/transport";
 
@@ -12,11 +13,13 @@ const auctionParam = (request) => new URL(request.url).searchParams.get("auction
 
 // Registros do desembarque (gado que chegou de cada fazenda)
 export async function GET(request) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireUser(request, STAFF);
   if (denied) return denied;
   try {
     const auction = await resolveAuction(auctionParam(request));
-    return json(await listEntries(auction._id.toString()));
+    const list = await listEntries(auction._id.toString());
+    // venda de refugo (valor e comprador) só para TI e Administrativo
+    return json(list.map((e) => entryForRole(e, user.role)));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

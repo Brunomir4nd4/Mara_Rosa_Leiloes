@@ -4,6 +4,7 @@ import { receiveGtaFile } from "../../../../../../lib/gta";
 import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { STAFF } from "../../../../../../lib/roles";
+import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function POST(request, { params }) {
       message: `${user.name} ${result.previous ? "trocou" : "anexou"} a GTA${number ? ` ${number}` : ""} do desembarque da fazenda ${entry.farm}`,
       meta: { gta: true, entryId: id, number, file: r.gta.file, size: r.gta.size, replaced: result.previous || null },
     });
-    return json(result.entry, 201);
+    return json(entryForRole(result.entry, user.role), 201);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);
@@ -58,7 +59,7 @@ export async function DELETE(request, { params }) {
       message: `${user.name} removeu o anexo da GTA${number ? ` ${number}` : ""} do desembarque da fazenda ${entry.farm}`,
       meta: { gta: true, entryId: id, number, file: removed.file, size: removed.size },
     });
-    return json(entry);
+    return json(entryForRole(entry, user.role));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);
