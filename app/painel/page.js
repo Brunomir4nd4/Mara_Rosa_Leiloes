@@ -495,7 +495,7 @@ export default function PainelPage() {
             )}
             {active === "refugos" && can("refugos") && (
               <RefugosBoard me={me} refugos={refugos} api={api}
-                onRefugoChange={(e) => { setRefugos((l) => l.map((x) => (x.id === e.id ? { ...x, ...e, lot: x.lot } : x))); updateEntry(e); }} />
+                onRefugoChange={(e) => { setRefugos((l) => l.map((x) => (x.id === e.id ? { ...e, lot: x.lot } : x))); updateEntry(e); }} />
             )}
             {active === "vendas" && can("vendas") && <SalesBoard api={api} />}
             {active === "chat" && can("chat") && (

@@ -3,6 +3,7 @@ import { MAX_PHOTO, MAX_VIDEO, MEDIA_TYPES, removeMediaFile, saveUpload } from "
 import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { STAFF } from "../../../../../../lib/roles";
+import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function POST(request, { params }) {
       message: `${user.name} anexou ${isPhoto ? "uma foto" : "um vídeo"} ao desembarque da fazenda ${entry.farm}`,
       meta: { entryId: id, farm: entry.farm, file: saved.file, name, kind: t.kind, size: saved.size },
     });
-    return json(updated, 201);
+    return json(entryForRole(updated, user.role), 201);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

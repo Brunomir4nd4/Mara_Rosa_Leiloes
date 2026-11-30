@@ -81,7 +81,7 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
-  const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" });
+  const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" }, new Date(), entry.arrivedAt ?? entry.createdAt);
   const show = (k) => submitted && errors[k];
   const fld = (k, extra = "") => `fld${extra}${show(k) ? " has-err" : ""}`;
 

@@ -4,6 +4,7 @@ import { REFUGO_REASONS, label } from "../../../../../../lib/catalog";
 import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { STAFF } from "../../../../../../lib/roles";
+import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function POST(request, { params }) {
         lot: r.refugo.separatedFrom?.lot ?? null, lotRemoved: Boolean(r.removedLot), whole: r.all,
       },
     });
-    return json(r);
+    return json({ ...r, refugo: entryForRole(r.refugo, user.role), entry: entryForRole(r.entry, user.role) });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);
