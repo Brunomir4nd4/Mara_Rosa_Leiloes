@@ -5,7 +5,7 @@ import { BREEDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES, categoryOf, isFem
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import DateTimePicker from "../_ui/DateTimePicker";
-import MediaGallery, { ACCEPT_MEDIA, checkFile, uploadMedia } from "./MediaGallery";
+import MediaGallery, { MediaPicker, uploadMedia } from "./MediaGallery";
 import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
@@ -82,7 +82,6 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
     return () => clearInterval(t);
   }, []);
   const [files, setFiles] = useState([]); // anexos escolhidos antes de salvar
-  const [fileError, setFileError] = useState("");
   const [gtaFile, setGtaFile] = useState(null); // anexo da GTA (opcional), enviado depois de salvar
   const [gtaWarn, setGtaWarn] = useState(""); // registro salvo, mas o anexo da GTA falhou
   const [uploading, setUploading] = useState(null); // { done, total, progress }
@@ -92,7 +91,6 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState("ALL");
   const [gallery, setGallery] = useState(null); // id do registro com a galeria aberta
-  const fileInput = useRef(null);
   const galleryRef = useRef(null);
   // motorista, modelo e placa que ficaram do registro anterior (não contam como "começou a preencher")
   const keptTruck = useRef({});
@@ -114,26 +112,11 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   // Refugo: o Criador vem do cadastro da fazenda (amarração Fazenda → Desembarque)
   const farmCriador = farms.find((x) => x.farmName === form.farm)?.criadorName ?? null;
 
-  // previews dos anexos escolhidos (liberados ao trocar a lista)
-  const [previews, setPreviews] = useState([]);
-  useEffect(() => {
-    const urls = files.map((f) => URL.createObjectURL(f));
-    setPreviews(urls);
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
-  }, [files]);
-
   useEffect(() => {
     const d = galleryRef.current;
     if (gallery && d && !d.open) d.showModal();
     if (!gallery && d?.open) d.close();
   }, [gallery]);
-
-  function pickFiles(list) {
-    const arr = [...list];
-    const problems = arr.map(checkFile).filter(Boolean);
-    setFileError(problems.join(" "));
-    setFiles((f) => [...f, ...arr.filter((x) => !checkFile(x))].slice(0, 20));
-  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -393,28 +376,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                 </div>
                 <div className="fld wide">
                   <span className="lbl">Fotos e vídeos para o proprietário <span className="opt">(opcional)</span></span>
-                  <div className="pick-files"
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => { e.preventDefault(); pickFiles(e.dataTransfer.files); }}>
-                    {files.map((f, i) => (
-                      <div key={`${f.name}-${i}`} className="pf-item">
-                        {f.type.startsWith("image/")
-                          // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={previews[i]} alt="" />
-                          : <video src={previews[i]} muted />}
-                        <span className="pf-name">{f.name}</span>
-                        <button type="button" className="pf-x" onClick={() => setFiles((l) => l.filter((_, j) => j !== i))} aria-label={`Remover ${f.name}`}><Icon name="x" size={14} /></button>
-                      </div>
-                    ))}
-                    <button type="button" className="pf-add" onClick={() => fileInput.current?.click()}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v14h-2zM5 11h14v2H5z" /></svg>
-                      <span>Adicionar fotos ou vídeos</span>
-                      <small>ou arraste aqui · JPG, PNG, MP4, MOV</small>
-                    </button>
-                    <input ref={fileInput} type="file" multiple accept={ACCEPT_MEDIA} hidden
-                      onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
-                  </div>
-                  {fileError && <p className="ferr" role="alert">{fileError}</p>}
+                  <MediaPicker files={files} onChange={setFiles} />
                 </div>
               </div>
             </div>

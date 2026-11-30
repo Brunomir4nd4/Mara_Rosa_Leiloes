@@ -226,7 +226,7 @@ export default function PainelPage() {
   const updateEntry = (entry) => setEntries((l) => l.map((x) => (x.id === entry.id ? entry : x)));
 
   // Separar refugo (Desembarque ou Lotes): o registro original muda (ou vira refugo), nasce o refugo e o lote perde as cabeças
-  function splitRefugo({ refugo, entry, lot, removedLot }) {
+  function splitRefugo({ refugo, entry, lot, removedLot, mediaSent = 0, mediaFailed = [] }) {
     setEntries((l) => {
       const next = l.map((x) => (x.id === refugo.id ? refugo : entry && x.id === entry.id ? entry : x));
       return next.some((x) => x.id === refugo.id) ? next : [...next, refugo];
@@ -237,8 +237,15 @@ export default function PainelPage() {
     const from = refugo.separatedFrom?.lot ? ` do lote ${pad(refugo.separatedFrom.lot)}` : "";
     push({
       title: `${n} ${n === 1 ? "cabeça separada" : "cabeças separadas"} como refugo`,
-      message: `${refugo.farm}${from}. ${removedLot ? `O lote ${pad(removedLot.lot)} ficou vazio e foi desvinculado. ` : ""}${refugo.ownerName ? `Fica com o Criador ${refugo.ownerName}.` : "A fazenda não tem Criador: só a equipe vê."} Anexe fotos e vídeos no Desembarque.`,
+      message: `${refugo.farm}${from}. ${removedLot ? `O lote ${pad(removedLot.lot)} ficou vazio e foi desvinculado. ` : ""}${refugo.ownerName ? `Fica com o Criador ${refugo.ownerName}.` : "A fazenda não tem Criador: só a equipe vê."} ${mediaSent ? `${mediaSent === 1 ? "1 anexo enviado" : `${mediaSent} anexos enviados`}.` : mediaFailed.length ? "" : "Anexe fotos e vídeos no Desembarque."}`.trim(),
     });
+    if (mediaFailed.length) {
+      push({
+        type: "error",
+        title: mediaFailed.length === 1 ? "Um anexo do refugo não foi enviado" : `${mediaFailed.length} anexos do refugo não foram enviados`,
+        message: `${mediaFailed.join("; ")}. O refugo foi separado: reenvie pela galeria do registro no Desembarque.`,
+      });
+    }
   }
 
   async function linkLot(data) {

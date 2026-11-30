@@ -39,6 +39,49 @@ export function uploadMedia(entryId, file, onProgress) {
   });
 }
 
+// Escolha de fotos e vídeos antes de salvar (prévia, remover, arrastar e soltar).
+// Só guarda os arquivos: quem usa envia com uploadMedia depois de salvar o registro.
+export function MediaPicker({ files, onChange, max = 20 }) {
+  const input = useRef(null);
+  const [error, setError] = useState("");
+  const [previews, setPreviews] = useState([]);
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+
+  function pick(list) {
+    const arr = [...list];
+    setError(arr.map(checkFile).filter(Boolean).join(" "));
+    onChange([...files, ...arr.filter((x) => !checkFile(x))].slice(0, max));
+  }
+
+  return (
+    <>
+      <div className="pick-files" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files); }}>
+        {files.map((f, i) => (
+          <div key={`${f.name}-${i}`} className="pf-item">
+            {f.type.startsWith("image/")
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={previews[i]} alt="" />
+              : <video src={previews[i]} muted />}
+            <span className="pf-name">{f.name}</span>
+            <button type="button" className="pf-x" onClick={() => onChange(files.filter((_, j) => j !== i))} aria-label={`Remover ${f.name}`}><Icon name="x" size={14} /></button>
+          </div>
+        ))}
+        <button type="button" className="pf-add" onClick={() => input.current?.click()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v14h-2zM5 11h14v2H5z" /></svg>
+          <span>Adicionar fotos ou vídeos</span>
+          <small>ou arraste aqui · JPG, PNG, MP4, MOV</small>
+        </button>
+        <input ref={input} type="file" multiple accept={ACCEPT_MEDIA} hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
+      </div>
+      {error && <p className="ferr" role="alert">{error}</p>}
+    </>
+  );
+}
+
 function Lightbox({ items, index, onClose, onIndex }) {
   const ref = useRef(null);
   useEffect(() => {

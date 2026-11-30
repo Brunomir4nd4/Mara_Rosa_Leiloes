@@ -433,7 +433,7 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .ld-stats dd{margin:2px 0 0;font:800 18px var(--font-display),sans-serif}
 .ld h4{margin:0 0 8px;font:700 14px var(--font-display),sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 .ld-list{margin:0 0 18px;padding:0;list-style:none}
-.ld-list li{padding:9px 12px;margin-bottom:6px;border-radius:8px;background:var(--s1);border-left:3px solid var(--y);font-size:15px}
+.ld-list>li{padding:9px 12px;margin-bottom:6px;border-radius:8px;background:var(--s1);border-left:3px solid var(--y);font-size:15px}
 
 /* Confirmação */
 .dash .confirm{width:min(440px,92vw);padding:26px 24px 22px;border:1px solid var(--ln2);border-top:4px solid var(--err);border-radius:12px;background:var(--s2);color:var(--w);text-align:center}
@@ -1357,8 +1357,8 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .ecard-txt{display:flex;flex-direction:column;gap:2px}
 .ecard-ref{color:#ffb37f;font-size:13px}
 .lk-pv-ref{color:#ffb37f;font-size:13px}
-.ld-list li{display:flex;flex-direction:column;gap:4px}
-.ld-list li.refugo{border-left-color:#ff8a3d}
+.ld-list>li{display:flex;flex-direction:column;gap:4px}
+.ld-list>li.refugo{border-left-color:#ff8a3d}
 .ld-ref{color:#ffb37f;font:700 13px var(--font-display),sans-serif;letter-spacing:.04em}
 .ld-notes{color:var(--txt2);font-size:13px;font-style:italic}
 .ring-data>div.ref{border-color:rgba(255,138,61,.5);background:rgba(255,138,61,.08)}
@@ -4199,3 +4199,9 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .sl-row.sl-tot b{color:var(--w);font-size:16px}
 .rp-note{margin:-4px 0 10px;color:var(--soft);font-size:12px;text-align:center}
 @media (max-width:900px){.sl-row.sl-tot>span:empty{display:none}}
+/* Separar refugo: fotos e vídeos no popup (se não couber na tela, o popup rola por dentro) */
+.dash .cap.rfs{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.dash .rfs .rfs-media .pf-item{width:96px}
+.dash .rfs .rfs-media .pf-item img,.dash .rfs .rfs-media .pf-item video{height:68px}
+.dash .rfs .rfs-media button.pf-add:not(#_){min-height:84px}
+.dash .rfs .up-status{margin:10px 0 0}
