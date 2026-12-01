@@ -168,7 +168,9 @@ export default async function VendasPage({ searchParams }) {
           <div>
             <h3>Por comprador</h3>
             {r.byBuyer.length === 0 ? <p className="rp-empty">Nenhuma venda.</p> : (
-              <table className="rp-table small">
+              <table className="rp-table small rp-pair">
+                {/* mesma grade de colunas nas duas tabelas (Por comprador e Por fazenda ficam alinhadas) */}
+                <colgroup><col className="c-name" /><col className="c-lots" /><col className="c-heads" /><col className="c-total" /></colgroup>
                 <thead><tr><th>Comprador</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byBuyer.map((b) => (
@@ -181,7 +183,8 @@ export default async function VendasPage({ searchParams }) {
           <div>
             <h3>Por fazenda vendedora</h3>
             {r.byFarm.length === 0 ? <p className="rp-empty">Nenhuma venda.</p> : (
-              <table className="rp-table small">
+              <table className="rp-table small rp-pair">
+                <colgroup><col className="c-name" /><col className="c-lots" /><col className="c-heads" /><col className="c-total" /></colgroup>
                 <thead><tr><th>Fazenda</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byFarm.map((b) => (

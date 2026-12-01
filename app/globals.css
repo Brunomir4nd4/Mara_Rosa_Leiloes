@@ -4245,3 +4245,17 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .ab-finish-note{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(var(--y-rgb),.4);background:rgba(var(--y-rgb),.1);color:var(--txt2);font-size:13.5px;line-height:1.45}
 .ab-finish-note .ico{flex:none;margin-top:2px;color:var(--y-ink)}
 .ab-finish-note b{color:var(--w)}
+
+/* Relatório: "Por comprador" e "Por fazenda vendedora" com a mesma grade de colunas (alinhadas lado a lado) */
+.rp-table.rp-pair{table-layout:fixed;width:100%}
+.rp-pair col.c-name{width:38%}
+.rp-pair col.c-lots{width:24%}
+.rp-pair col.c-heads{width:14%}
+.rp-pair col.c-total{width:24%}
+.rp-pair td{overflow-wrap:anywhere}
+
+/* Pista: valor por cabeça em cima, total do lote embaixo */
+.val-2{display:inline-flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.15}
+.val-2 b{font-weight:800;white-space:nowrap}
+.val-2 b small{margin-left:2px;font-size:.78em;font-weight:600;color:var(--mut)}
+.val-2>small{color:var(--mut);font-size:12px;white-space:nowrap}
