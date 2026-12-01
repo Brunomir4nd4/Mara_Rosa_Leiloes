@@ -41,7 +41,7 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 - A função é conferida no servidor a cada requisição: mudar a função ou desativar alguém vale na hora (desativar e trocar a senha de outra pessoa encerra as sessões dela).
 - Ninguém desativa o próprio usuário nem muda a própria função, e sempre fica pelo menos um TI ativo.
 - **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e o Criador fica **fixo** no refugo (a aba Refugos só mostra; para corrigir, troque o Criador da fazenda na aba Fazenda — todos os refugos dela em leilões em andamento passam para o novo Criador; os de leilões finalizados não mudam); cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
-- **Separar refugo**: um gado registrado como normal pode virar refugo depois (ex.: animal mancando visto no curral). No Desembarque (coluna Tipo) ou no detalhe do lote, **Separar refugo** pede quantas cabeças, motivo, observação e, opcionalmente, fotos e vídeos (enviados para o refugo logo depois de separar): as cabeças viram um registro de refugo (mesma viagem e GTA, Criador da fazenda) e saem do lote — se o lote ficar vazio, é desvinculado. Só com o leilão em andamento e antes da pista do lote.
+- **Separar refugo**: um gado registrado como normal pode virar refugo depois (ex.: animal mancando visto no curral). No Desembarque (coluna Tipo) ou no detalhe do lote, **Separar refugo** pede quem vai para o refugo (sexo/tipo e idade, com a categoria calculada; em vacas paridas, a vaca ou só a cria, que não tira cabeças do lote), quantas cabeças, motivo, observação e, opcionalmente, fotos e vídeos (enviados para o refugo logo depois de separar): as cabeças viram um registro de refugo (mesma viagem e GTA, Criador da fazenda) e saem do lote — se o lote ficar vazio, é desvinculado. Só com o leilão em andamento e antes da pista do lote.
 - **Destino do refugo**: na aba Refugos, cada refugo tem um destino — **No recinto** (padrão), **Devolvido ao vendedor** (data, caminhão e GTA da volta), **Vendido à parte** (data, valor e comprador; só TI e Administrativo, porque tem valores) ou **Abatido/morte** (data e descrição). O Criador vê o destino (e o valor, na venda). Vendas de refugo aparecem num quadro próprio no relatório de vendas, fora do Total vendido. Ao finalizar, o aviso conta os refugos ainda sem destino (depois não dá mais para registrar).
 - Os vídeos do catálogo são enviados por lote em **Admin → Vídeos do catálogo** (MP4/WEBM/MOV, até 1 GB, sem recompressão).
 
@@ -49,7 +49,8 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 
 - Cada leilão tem **nome, data, local e quantidade de lotes**, e os seus próprios lotes **1, 2, 3…** (a numeração recomeça a cada leilão). Desembarque, lotes e retiradas ficam amarrados ao leilão (`auctionId`).
 - A **barra do leilão** no topo de Desembarque, Lotes, Pista e Retirada mostra o leilão aberto e troca entre **Em andamento** e **Finalizados** (a escolha fica salva no navegador).
-- O leilão **nasce no Desembarque**: só lá TI e Administrativo criam, editam e **finalizam**. As outras telas só mostram e trocam o leilão.
+- O leilão **nasce no Desembarque**: só lá TI e Administrativo criam e editam. As outras telas só mostram e trocam o leilão.
+- **Não há botão de finalizar**: criar o próximo leilão (Desembarque → **Novo leilão**) finaliza o que está em andamento, na mesma transação, depois de uma confirmação que lista o leilão e os refugos ainda sem destino.
 - **Finalizado não volta atrás**: não reabre nem aceita alteração (desembarque, lotes, quantidade de lotes, pista, retirada, vídeos, anexos, GTA e dono de refugo — tudo bloqueado também no servidor, com 409). Fica só para consulta: catálogo, vídeos e relatórios.
 - **Catálogo**: o cliente escolhe o leilão pela data (`/catalogo?leilao=<id>`); sem escolha, abre o leilão em andamento mais próximo.
 - Migração automática: os dados de antes (um leilão só) viraram o primeiro leilão, uma única vez (marca em `settings`).
@@ -107,7 +108,7 @@ O botão do emblema no canto do painel abre o assistente: perguntas prontas e pe
 | `/painel` | logado | Fazenda, Desembarque, Lotes, Pista, Retirada e Admin, conforme a função (tema claro/escuro e cor de destaque no menu) |
 | `/painel/relatorio` | TI e Administrativo | Relatório de pista de um leilão (`?auction=<id>`; visualizar / baixar PDF) |
 | `/painel/vendas` | TI e Administrativo | Relatório de vendas com filtros (visualizar / baixar PDF) |
-| `/api/admin/auctions` | equipe (criar/editar/finalizar: TI e Administrativo) | Leilões; `PATCH /api/admin/auctions/:id` edita ou finaliza (finalizado não muda mais) |
+| `/api/admin/auctions` | equipe (criar/editar: TI e Administrativo) | Leilões; `POST` cria e finaliza o(s) em andamento; `PATCH /api/admin/auctions/:id` só edita (finalizado não muda mais) |
 | `/api/admin/sales` | TI e Administrativo | Dados do relatório de vendas |
 | `/api/admin/infra`, `/api/admin/logs` | só TI | Métricas, saúde e registro de eventos |
 | `/api/admin/*` | logado | API do painel (fazendas, desembarques, lotes, pista, quantidade de lotes) |
@@ -126,7 +127,11 @@ O desembarque guarda também o caminhão que trouxe o gado (motorista, modelo e 
 
 **GTA (Guia de Trânsito Animal)** – no Desembarque e na Retirada o **Nº da GTA é obrigatório** (4 a 30 caracteres: letras, números, espaço e `. - /`) e o **anexo é opcional** (PDF, JPG, PNG ou WEBP, até 10 MB). O anexo pode ser enviado, trocado ou removido depois, na lista do desembarque ou no histórico da retirada (`POST`/`DELETE /api/admin/entries/:id/gta` e `/api/admin/pickups/:id/gta`; arquivos `gta-<uuid>` no GridFS). A GTA do desembarque é vista pela equipe (TI, Administrativo e Curral); a da retirada, só por TI e Administrativo; o Criador nunca vê. Em leilão finalizado não muda mais.
 
-6. **Vendas** – relatório de vendas dos leilões (filtros e PDF). 7. **Finalizar** – no Desembarque, quando Pista e Retirada estiverem completas: o leilão vira só consulta.
+6. **Vendas** – relatório de vendas dos leilões (filtros e PDF). 7. **Finalizar** – acontece ao criar o próximo leilão no Desembarque (confira antes Pista e Retirada): o leilão anterior vira só consulta.
+
+**Relatório de vendas (PDF)** – em "Por comprador" e "Por fazenda vendedora" a coluna Lotes mostra os números dos lotes (com o dia, quando o relatório cobre mais de um leilão); "Por dia de leilão" é um gráfico de barras com o total vendido em cada dia.
+
+**Caminhões** – placa, motorista e modelo sugerem o que já foi usado (`GET /api/admin/trucks`); escolher uma placa já usada completa o motorista e o modelo.
 
 ## Dados (MongoDB)
 

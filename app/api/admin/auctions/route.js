@@ -19,16 +19,20 @@ export async function GET(request) {
   }
 }
 
-// Novo leilão (TI e Administrativo): { name, date, totalLots, place? }
+// Novo leilão (TI e Administrativo): { name, date, totalLots, place? }.
+// Finaliza na mesma transação o(s) leilão(ões) em andamento — é o único jeito de finalizar.
 export async function POST(request) {
   const { user, denied } = await requireUser(request, OFFICE);
   if (denied) return denied;
   const { data, error } = auctionInput(await readJson(request));
   if (error) return fail(error, 400);
   try {
-    const a = await createAuction(data);
-    await logEvent({ type: "lot.auction_create", request, user, message: `${user.name} criou o leilão "${a.name}" (${a.date})`, meta: { auctionId: a.id, date: a.date, totalLots: a.totalLots } });
-    return json(a, 201);
+    const { auction: a, finished } = await createAuction(data);
+    for (const f of finished) {
+      await logEvent({ type: "lot.auction_update", request, user, message: `${user.name} finalizou o leilão "${f.name}" (${f.date}) ao criar "${a.name}"`, meta: { auctionId: f.id, status: "FINALIZADO", by: "novo-leilao", next: a.id } });
+    }
+    await logEvent({ type: "lot.auction_create", request, user, message: `${user.name} criou o leilão "${a.name}" (${a.date})`, meta: { auctionId: a.id, date: a.date, totalLots: a.totalLots, finished: finished.map((f) => f.id) } });
+    return json({ ...a, finished }, 201);
   } catch (e) {
     return serverError(e);
   }

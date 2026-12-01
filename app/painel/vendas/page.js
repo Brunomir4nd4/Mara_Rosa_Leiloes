@@ -6,7 +6,8 @@ import { OFFICE } from "../../../lib/roles";
 import { SESSION_COOKIE } from "../../../lib/session";
 import { STATUS_INFO, brl } from "../../../lib/pista";
 import { label } from "../../../lib/catalog";
-import { buildSales, fmtDay, parseSalesFilters } from "../../../lib/sales";
+import { buildSales, fmtDay, lotsLabel, parseSalesFilters } from "../../../lib/sales";
+import DayBars from "./DayBars";
 import ReportActions from "../relatorio/ReportActions";
 import Icon from "../../_ui/Icon";
 
@@ -171,7 +172,7 @@ export default async function VendasPage({ searchParams }) {
                 <thead><tr><th>Comprador</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byBuyer.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td>{b.lots.map(pad).join(", ")}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -181,10 +182,10 @@ export default async function VendasPage({ searchParams }) {
             <h3>Por fazenda vendedora</h3>
             {r.byFarm.length === 0 ? <p className="rp-empty">Nenhuma venda.</p> : (
               <table className="rp-table small">
-                <thead><tr><th>Fazenda</th><th className="n">Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
+                <thead><tr><th>Fazenda</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byFarm.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td className="n">{b.lots.length}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -195,14 +196,7 @@ export default async function VendasPage({ searchParams }) {
         {r.byDay.length > 1 && (
           <section className="rp-sec">
             <h3>Por dia de leilão</h3>
-            <table className="rp-table small">
-              <thead><tr><th>Data</th><th className="n">Lotes vendidos</th><th className="n">Cabeças</th><th className="n">Total</th><th className="n">Média por cabeça</th></tr></thead>
-              <tbody>
-                {r.byDay.map((d) => (
-                  <tr key={d.key}><td>{fmtDay(d.key)}</td><td className="n">{d.lots.length}</td><td className="n">{fmt(d.heads)}</td><td className="n strong">{brl(d.total)}</td><td className="n">{d.heads ? brl(Math.round(d.total / d.heads)) : "—"}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <DayBars days={r.byDay} />
           </section>
         )}
 

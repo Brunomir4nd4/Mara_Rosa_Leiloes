@@ -10,6 +10,7 @@ import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
+import { TruckSuggestions, findTruck, forgetTrucks, useKnownTrucks } from "./trucks";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useUnsavedChanges } from "./unsaved";
 
@@ -108,6 +109,13 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
     setForm((f) => ({ ...f, [key]: value }));
     setSubmitError("");
   };
+  const trucks = useKnownTrucks();
+  // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  const choosePlate = (v) => {
+    const plate = maskPlate(v);
+    const t = findTruck(trucks, plate);
+    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+  };
 
   // Refugo: o Criador vem do cadastro da fazenda (amarração Fazenda → Desembarque)
   const farmCriador = farms.find((x) => x.farmName === form.farm)?.criadorName ?? null;
@@ -139,6 +147,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
       const pending = refugo ? files : [];
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      forgetTrucks(); // a próxima abertura já sugere este caminhão
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
       setGtaFile(null);
@@ -316,23 +325,24 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
             <div className="grid tb-grid">
               <div className={fieldClass("driver")}>
                 <label htmlFor="des-driver">Motorista</label>
-                <input id="des-driver" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
+                <input id="des-driver" list="des-trucks-drivers" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
                   aria-invalid={show("driver") ? "true" : "false"} aria-describedby="des-driver-err"
                   value={form.driver} onChange={(e) => set("driver", e.target.value)} onBlur={() => touch("driver")} />
                 <FieldError id="des-driver-err" message={show("driver")} />
               </div>
               <div className={fieldClass("truckModel")}>
                 <label htmlFor="des-truck">Modelo do caminhão</label>
-                <input id="des-truck" autoComplete="off" placeholder="Ex.: Scania R 450" maxLength={60}
+                <input id="des-truck" list="des-trucks-models" autoComplete="off" placeholder="Ex.: Scania R 450" maxLength={60}
                   aria-invalid={show("truckModel") ? "true" : "false"} aria-describedby="des-truck-err"
                   value={form.truckModel} onChange={(e) => set("truckModel", e.target.value)} onBlur={() => touch("truckModel")} />
                 <FieldError id="des-truck-err" message={show("truckModel")} />
               </div>
               <div className={fieldClass("plate")}>
                 <label htmlFor="des-plate">Placa</label>
-                <input id="des-plate" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
+                <input id="des-plate" list="des-trucks-plates" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
                   aria-invalid={show("plate") ? "true" : "false"} aria-describedby="des-plate-err"
-                  value={form.plate} onChange={(e) => set("plate", maskPlate(e.target.value))} onBlur={() => touch("plate")} />
+                  value={form.plate} onChange={(e) => { choosePlate(e.target.value); setSubmitError(""); }} onBlur={() => touch("plate")} />
+                <TruckSuggestions id="des-trucks" trucks={trucks} />
                 <FieldError id="des-plate-err" message={show("plate")} />
               </div>
             </div>

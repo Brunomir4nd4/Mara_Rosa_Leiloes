@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { REFUGO_REASONS, label } from "../../lib/catalog";
+import { AGE_LIMITS, LIMITS, REFUGO_REASONS, SEX_TYPES, categoryLabel, categoryOf, label } from "../../lib/catalog";
 import NumberStepper from "../_ui/NumberStepper";
 import Select from "../_ui/Select";
 import Icon from "../_ui/Icon";
@@ -39,18 +39,39 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
   const [files, setFiles] = useState([]); // fotos e vídeos: enviados para o refugo logo depois de separar
+  // quem vai para o refugo: por padrão igual ao registro; numa vaca parida pode ser só a cria (bezerro/bezerra)
+  const parida = entry.sexType === "FEMEA / PARIDA";
+  const [calfOnly, setCalfOnly] = useState(false);
+  const [sexType, setSexType] = useState(entry.sexType);
+  const [age, setAge] = useState(String(entry.ageMonths ?? ""));
+  function chooseCalf(v) {
+    setCalfOnly(v);
+    // a cria: bezerro ou bezerra, idade a informar; voltar para a vaca: dados do registro
+    setSexType(v ? "" : entry.sexType);
+    setAge(v ? "" : String(entry.ageMonths ?? ""));
+    setServerError("");
+  }
   const [uploading, setUploading] = useState(null); // { done, total, progress }
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const n = Number(quantity);
+  const ageN = Number(age);
+  const sexOptions = calfOnly ? ["MACHO", "FEMEA / SOLTEIRA"] : SEX_TYPES;
   const errors = {
-    quantity: !quantity || !Number.isInteger(n) || n < 1 || n > total ? (total === 1 ? "Este registro tem 1 cabeça." : `Informe de 1 a ${total} cabeças.`) : "",
+    quantity: !quantity || !Number.isInteger(n) || n < 1 || n > total
+      ? (calfOnly ? `Informe de 1 a ${total} crias (uma por vaca).` : total === 1 ? "Este registro tem 1 cabeça." : `Informe de 1 a ${total} cabeças.`) : "",
+    sexType: sexOptions.includes(sexType) ? "" : calfOnly ? "Escolha se a cria é bezerro (macho) ou bezerra (fêmea)." : "Escolha o sexo / tipo.",
+    age: !age || !Number.isInteger(ageN) || ageN < 1 || ageN > LIMITS.ageMonths ? "Informe a idade em meses."
+      : calfOnly && ageN > AGE_LIMITS.calf ? `Cria vai até ${AGE_LIMITS.calf} meses (bezerro/bezerra).` : "",
     reason: reason ? "" : "Escolha o motivo do refugo.",
     notes: reason === "OUTRO" && notes.trim().length < 3 ? "Descreva o problema." : notes.length > 500 ? "No máximo 500 caracteres." : "",
   };
   const valid = !Object.values(errors).some(Boolean);
   const show = (k) => submitted && errors[k];
-  const whole = valid && n === total;
+  const whole = valid && !calfOnly && n === total;
+  // categoria de quem vai para o refugo (Bezerra, Novilha, Boi, Vaca parida…)
+  const cat = sexOptions.includes(sexType) && ageN >= 1 ? categoryLabel(categoryOf(sexType, ageN), Math.max(1, n || 1)) : "";
+  const changed = !calfOnly && (sexType !== entry.sexType || ageN !== Number(entry.ageMonths));
   const lotGoesAway = whole && lot && (lot.entryIds?.length ?? 0) <= 1;
 
   async function submit(ev) {
@@ -62,7 +83,7 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
     try {
       const r = await api(`/api/admin/entries/${entry.id}/refugo`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quantity: n, reason, notes: notes.trim() }),
+        body: JSON.stringify({ quantity: n, reason, notes: notes.trim(), sexType, ageMonths: ageN, calfOnly }),
       });
       // anexos: um por vez, no registro do refugo; se algum falhar, os outros seguem e o aviso diz qual reenviar
       let refugo = r.refugo;
@@ -92,15 +113,46 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
         <header className="cap-head">
           <div>
             <h3 id="rfs-title">Separar refugo</h3>
-            <p>{entry.farm} · {total} {total === 1 ? "cabeça" : "cabeças"}{lot ? <> no lote <b>{pad(lot.lot)}</b></> : " sem lote"}</p>
+            <p>{entry.farm} · {categoryLabel(categoryOf(entry.sexType, entry.ageMonths), total)} · {label(entry.breed)} · {entry.ageMonths} meses{lot ? <> · lote <b>{pad(lot.lot)}</b></> : " · sem lote"}</p>
           </div>
           <button type="button" className="cap-x" onClick={close} disabled={saving} aria-label="Fechar"><Icon name="x" /></button>
         </header>
 
+        {parida && (
+          <fieldset className="rfs-who">
+            <legend>Quem vai para o refugo?</legend>
+            <label className={!calfOnly ? "on" : ""}>
+              <input type="radio" name="rfs-who" checked={!calfOnly} onChange={() => chooseCalf(false)} />
+              <strong>A vaca parida</strong><span>com a cria; saem do registro e do lote</span>
+            </label>
+            <label className={calfOnly ? "on" : ""}>
+              <input type="radio" name="rfs-who" checked={calfOnly} onChange={() => chooseCalf(true)} />
+              <strong>Só a cria</strong><span>bezerro ou bezerra ao pé; a vaca continua no lote</span>
+            </label>
+          </fieldset>
+        )}
+
+        <div className="rfs-animal">
+          <div className={`fld${show("sexType") ? " has-err" : ""}`}>
+            <label htmlFor="rfs-sex">{calfOnly ? "A cria é" : "Sexo / tipo"}</label>
+            <Select id="rfs-sex" value={sexType} onChange={(v) => { setSexType(v); setServerError(""); }} invalid={Boolean(show("sexType"))} describedBy="rfs-sex-err"
+              placeholder={calfOnly ? "Bezerro ou bezerra?" : "Selecione…"}
+              options={sexOptions.map((s) => ({ value: s, label: calfOnly ? (s === "MACHO" ? "Bezerro (macho)" : "Bezerra (fêmea)") : label(s) }))} />
+            {show("sexType") && <p className="ferr" id="rfs-sex-err" role="alert">{errors.sexType}</p>}
+          </div>
+          <div className={`fld${show("age") ? " has-err" : ""}`}>
+            <label htmlFor="rfs-age">Idade</label>
+            <NumberStepper id="rfs-age" value={age} min={1} max={calfOnly ? AGE_LIMITS.calf : LIMITS.ageMonths} unit="meses"
+              invalid={Boolean(show("age"))} describedBy="rfs-age-err" onChange={(v) => { setAge(v); setServerError(""); }} />
+            {show("age") && <p className="ferr" id="rfs-age-err" role="alert">{errors.age}</p>}
+          </div>
+          {cat && <p className="rfs-cat"><span>Vai para o refugo como</span><b>{cat}</b>{changed && <em>diferente do registro</em>}</p>}
+        </div>
+
         <div className={`fld${show("quantity") ? " has-err" : ""}`}>
-          <label htmlFor="rfs-q">Quantas cabeças vão para o refugo?</label>
+          <label htmlFor="rfs-q">{calfOnly ? "Quantas crias vão para o refugo?" : "Quantas cabeças vão para o refugo?"}</label>
           <div className="cap-row">
-            <NumberStepper id="rfs-q" value={quantity} min={1} max={total} unit={total === 1 ? "cabeça" : "cabeças"}
+            <NumberStepper id="rfs-q" value={quantity} min={1} max={total} unit={calfOnly ? (total === 1 ? "cria" : "crias") : total === 1 ? "cabeça" : "cabeças"}
               invalid={Boolean(show("quantity"))} describedBy="rfs-q-err" onChange={(v) => { setQuantity(v); setServerError(""); }} />
             {total > 1 && (
               <div className="cap-chips">
@@ -133,9 +185,11 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
 
         {valid && (
           <div className="rfs-preview">
-            <strong>{n} {n === 1 ? "cabeça vai" : "cabeças vão"} para o refugo · {label(reason)}</strong>
+            <strong>{cat || `${n} ${n === 1 ? "cabeça" : "cabeças"}`} para o refugo · {label(reason)}</strong>
             <span>
-              {whole
+              {calfOnly
+                ? `A vaca continua no registro${lot ? ` e no lote ${pad(lot.lot)}` : ""} (${total} ${total === 1 ? "cabeça" : "cabeças"}); a cria vira um refugo à parte.`
+                : whole
                 ? lot ? (lotGoesAway ? `O lote ${pad(lot.lot)} fica vazio e é desvinculado (o número fica livre).` : `O registro sai do lote ${pad(lot.lot)}.`) : "O registro inteiro passa a ser refugo."
                 : `Ficam ${total - n} ${total - n === 1 ? "cabeça" : "cabeças"} no registro${lot ? ` e no lote ${pad(lot.lot)}` : ""}.`}
               {" "}O refugo fica com o Criador da fazenda e não vai para o catálogo nem para a pista.

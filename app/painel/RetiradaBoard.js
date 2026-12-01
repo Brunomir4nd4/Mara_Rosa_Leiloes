@@ -8,6 +8,7 @@ import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach"
 import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
+import { TruckSuggestions, findTruck, forgetTrucks, useKnownTrucks } from "./trucks";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 import { useConfirm } from "./confirm";
 
@@ -59,6 +60,13 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   const show = (k) => (submitted || touched[k]) && errors[k];
   const touch = (k) => setTouched((t) => ({ ...t, [k]: true }));
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
+  const trucks = useKnownTrucks();
+  // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  const choosePlate = (v) => {
+    const plate = maskPlate(v);
+    const t = findTruck(trucks, plate);
+    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+  };
   const fieldClass = (k, extra = "") => `fld${show(k) ? " has-err" : ""}${extra}`;
 
   async function submit(e) {
@@ -75,6 +83,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
       // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      forgetTrucks();
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setGtaFile(null);
       setTouched({});
@@ -134,23 +143,24 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
         <div className="grid tb-grid">
           <div className={fieldClass("driver")}>
             <label htmlFor="rt-driver">Motorista</label>
-            <input id="rt-driver" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
+            <input id="rt-driver" list="rt-trucks-drivers" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
               aria-invalid={show("driver") ? "true" : "false"} aria-describedby="rt-driver-err"
               value={form.driver} onChange={(e) => set("driver", e.target.value)} onBlur={() => touch("driver")} />
             <FieldError id="rt-driver-err" message={show("driver")} />
           </div>
           <div className={fieldClass("truckModel")}>
             <label htmlFor="rt-truckModel">Modelo</label>
-            <input id="rt-truckModel" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60}
+            <input id="rt-truckModel" list="rt-trucks-models" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60}
               aria-invalid={show("truckModel") ? "true" : "false"} aria-describedby="rt-truckModel-err"
               value={form.truckModel} onChange={(e) => set("truckModel", e.target.value)} onBlur={() => touch("truckModel")} />
             <FieldError id="rt-truckModel-err" message={show("truckModel")} />
           </div>
           <div className={fieldClass("plate")}>
             <label htmlFor="rt-plate">Placa</label>
-            <input id="rt-plate" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
+            <input id="rt-plate" list="rt-trucks-plates" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
               aria-invalid={show("plate") ? "true" : "false"} aria-describedby="rt-plate-err"
-              value={form.plate} onChange={(e) => set("plate", maskPlate(e.target.value))} onBlur={() => touch("plate")} />
+              value={form.plate} onChange={(e) => { choosePlate(e.target.value); setServerError(""); }} onBlur={() => touch("plate")} />
+            <TruckSuggestions id="rt-trucks" trucks={trucks} />
             <FieldError id="rt-plate-err" message={show("plate")} />
           </div>
         </div>

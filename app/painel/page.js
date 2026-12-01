@@ -236,7 +236,9 @@ export default function PainelPage() {
     const n = refugo.quantity;
     const from = refugo.separatedFrom?.lot ? ` do lote ${pad(refugo.separatedFrom.lot)}` : "";
     push({
-      title: `${n} ${n === 1 ? "cabeça separada" : "cabeças separadas"} como refugo`,
+      title: refugo.separatedFrom?.calf
+        ? `${n} ${n === 1 ? "cria separada" : "crias separadas"} como refugo (${categoryLabel(categoryOf(refugo.sexType, refugo.ageMonths), n)})`
+        : `${n} ${n === 1 ? "cabeça separada" : "cabeças separadas"} como refugo (${categoryLabel(categoryOf(refugo.sexType, refugo.ageMonths), n)})`,
       message: `${refugo.farm}${from}. ${removedLot ? `O lote ${pad(removedLot.lot)} ficou vazio e foi desvinculado. ` : ""}${refugo.ownerName ? `Fica com o Criador ${refugo.ownerName}.` : "A fazenda não tem Criador: só a equipe vê."} ${mediaSent ? `${mediaSent === 1 ? "1 anexo enviado" : `${mediaSent} anexos enviados`}.` : mediaFailed.length ? "" : "Anexe fotos e vídeos no Desembarque."}`.trim(),
     });
     if (mediaFailed.length) {
@@ -474,8 +476,7 @@ export default function PainelPage() {
         <p className="dsub">{section.sub}</p>
         {!loading && me && ["cattle", "lots", "pista", "pickup"].includes(active) && (
           <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction}
-            canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active}
-            refugosNoRecinto={entries.filter((e) => e.kind === "REFUGO" && !e.destino).length} />
+            canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active} />
         )}
         {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} />}
         {loadError && (

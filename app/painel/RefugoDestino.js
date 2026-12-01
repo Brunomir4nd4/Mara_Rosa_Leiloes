@@ -9,6 +9,7 @@ import DateTimePicker from "../_ui/DateTimePicker";
 import Icon from "../_ui/Icon";
 import { GtaNumberField } from "./GtaAttach";
 import { useConfirm } from "./confirm";
+import { TruckSuggestions, findTruck, useKnownTrucks } from "./trucks";
 
 const pct = (d) => (d ? formatDateTime(d) : "—");
 
@@ -81,6 +82,13 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
+  const trucks = useKnownTrucks();
+  // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  const choosePlate = (v) => {
+    const plate = maskPlate(v);
+    const t = findTruck(trucks, plate);
+    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+  };
   const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" }, new Date(), entry.arrivedAt ?? entry.createdAt);
   const show = (k) => submitted && errors[k];
   const fld = (k, extra = "") => `fld${extra}${show(k) ? " has-err" : ""}`;
@@ -160,20 +168,21 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
                 <div className="grid tb-grid">
                   <div className={fld("driver")}>
                     <label htmlFor="rdd-driver">Motorista</label>
-                    <input id="rdd-driver" autoComplete="off" placeholder="Nome do motorista" maxLength={80} value={form.driver}
+                    <input id="rdd-driver" list="rdd-trucks-drivers" autoComplete="off" placeholder="Nome do motorista" maxLength={80} value={form.driver}
                       aria-invalid={show("driver") ? "true" : "false"} onChange={(e) => set("driver", e.target.value)} />
                     {show("driver") && <p className="ferr" role="alert">{errors.driver}</p>}
                   </div>
                   <div className={fld("truckModel")}>
                     <label htmlFor="rdd-model">Modelo</label>
-                    <input id="rdd-model" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60} value={form.truckModel}
+                    <input id="rdd-model" list="rdd-trucks-models" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60} value={form.truckModel}
                       aria-invalid={show("truckModel") ? "true" : "false"} onChange={(e) => set("truckModel", e.target.value)} />
                     {show("truckModel") && <p className="ferr" role="alert">{errors.truckModel}</p>}
                   </div>
                   <div className={fld("plate")}>
                     <label htmlFor="rdd-plate">Placa</label>
-                    <input id="rdd-plate" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8} value={form.plate}
-                      aria-invalid={show("plate") ? "true" : "false"} onChange={(e) => set("plate", maskPlate(e.target.value))} />
+                    <input id="rdd-plate" list="rdd-trucks-plates" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8} value={form.plate}
+                      aria-invalid={show("plate") ? "true" : "false"} onChange={(e) => { choosePlate(e.target.value); setServerError(""); }} />
+                    <TruckSuggestions id="rdd-trucks" trucks={trucks} />
                     {show("plate") && <p className="ferr" role="alert">{errors.plate}</p>}
                   </div>
                 </div>
