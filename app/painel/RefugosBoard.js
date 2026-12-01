@@ -9,6 +9,8 @@ import { CountUp } from "./Kpis";
 import { categoryLabel, categoryOf, label } from "../../lib/catalog";
 
 const pad = (n) => String(n).padStart(2, "0");
+// número do refugo igual ao do catálogo: "12A" (separado do lote 12) ou "15" (lote de refugo)
+const codeOf = (e) => (e.code ? `${pad(e.code.lot)}${e.code.suffix}` : null);
 const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
 // Refugos (gado com problema). Informação sigilosa:
@@ -32,7 +34,7 @@ export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
     if (onlyUnlinked && e.ownerId) return false;
     const t = q.trim().toLowerCase();
     if (!t) return true;
-    return [e.farm, e.ownerId ? e.ownerName : "sem criador", label(e.reason), e.notes, e.lot && pad(e.lot)].some((v) => String(v ?? "").toLowerCase().includes(t));
+    return [e.farm, e.ownerId ? e.ownerName : "sem criador", label(e.reason), e.notes, codeOf(e)].some((v) => String(v ?? "").toLowerCase().includes(t));
   }), [refugos, q, onlyUnlinked]);
   const showOnlyUnlinked = onlyUnlinked && unlinked > 0;
 
@@ -96,7 +98,7 @@ export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
                     <strong>{e.quantity} {cat.toLowerCase()}</strong>
                     <span>{e.farm} · desembarque em {fmtDate(e.arrivedAt || e.createdAt)}</span>
                   </div>
-                  <span className={`rf-lot${e.lot ? "" : " none"}`}>{e.lot ? <>Lote <b>{pad(e.lot)}</b></> : "Sem lote"}</span>
+                  <span className={`rf-lot${e.code ? "" : " none"}`}>{e.code ? <>Lote <b>{codeOf(e)}</b></> : "Sem lote"}</span>
                 </header>
                 <dl className="rf-data">
                   <div><dt>Raça</dt><dd>{label(e.breed)}</dd></div>

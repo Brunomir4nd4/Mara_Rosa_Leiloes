@@ -1,5 +1,5 @@
 import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLots } from "../../lib/db";
-import { hasOriginLot, toPublicLot, toPublicRefugos } from "../../lib/catalog";
+import { hasOriginLot, refugoCodes, toPublicLot } from "../../lib/catalog";
 import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
 import { getSessionUser } from "../../lib/auth";
@@ -21,28 +21,33 @@ export default async function CatalogPage({ searchParams }) {
     const current = auctions.find((a) => a.id === asked) ?? auctions.find((a) => a.id === def) ?? auctions[0] ?? null;
     // sem leilão: nada (listEntries sem id traria o desembarque de todos os leilões)
     const [entries, publicLots] = current ? await Promise.all([listEntries(current.id), listPublicLots(current.id)]) : [[], []];
-    // sem campos internos de refugo (motivo) no que vai para o navegador do cliente
+    // sem campos internos de refugo (motivo) no que vai para o navegador
     const strip = ({ refugo, reasons, mediaCount, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) });
-    // refugos: só a etiqueta Refugo (sem motivo, fotos, vídeo, destino ou fazenda) e só os que ainda estão no recinto
-    const asRefugo = (l) => ({ ...strip(l), farm: null, video: null, refugo: true });
     const normalLots = publicLots.filter((l) => l.kind !== "REFUGO");
     const normal = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
-    // refugo sem lote de origem (registrado como refugo no desembarque): número do lote de refugo do quadro, sem letra
-    const loose = new Map(entries.filter((e) => e.kind === "REFUGO" && !hasOriginLot(e) && !e.destino).map((e) => [e.id, e]));
-    // refugo separado de um lote: "12A", "12B"… (lote de origem + letra). Lote que mudou de número: a letra acompanha.
-    // Refugo antigo (sem o id do lote na separação): o lote em que está o registro de onde ele foi separado.
-    const lotNumbers = new Map(normalLots.map((l) => [l.id, l.lot]));
-    const byId = new Map(entries.map((e) => [e.id, e]));
-    const originLot = ({ separatedFrom: f }) => {
-      const id = f.lotId ?? byId.get(f.entryId)?.lotId;
-      return id ? lotNumbers.get(String(id)) : undefined;
-    };
-    const lots = [
-      ...normalLots.map((l) => strip(toPublicLot(l, normal))),
-      ...publicLots.filter((l) => l.kind === "REFUGO").map((l) => asRefugo(toPublicLot(l, loose))),
-      ...toPublicRefugos(entries, originLot).map(asRefugo),
-    ].filter((l) => l.quantity > 0);
-    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} />;
+    const lots = normalLots.map((l) => strip(toPublicLot(l, normal)));
+
+    // refugos: só o Criador dono vê os dele (no recinto), com a etiqueta Refugo (sem motivo, fotos, vídeo ou destino)
+    const mine = who?.role === "CRIADOR"
+      ? entries.filter((e) => e.kind === "REFUGO" && e.ownerId && String(e.ownerId) === String(who.id) && !e.destino)
+      : [];
+    if (mine.length) {
+      const asRefugo = (l) => ({ ...strip(l), video: null, refugo: true });
+      // mesmo número da aba Refugos: a letra conta os refugos de todos os donos (ver refugoCodes)
+      const lotNumbers = new Map(publicLots.map((l) => [l.id, l.lot]));
+      const byId = new Map(entries.map((e) => [e.id, e]));
+      const codes = refugoCodes(entries, (id) => lotNumbers.get(id), (id) => byId.get(id)?.lotId);
+      // separado de um lote: um cartão por separação, "12A", "12B"…
+      for (const e of mine.filter(hasOriginLot)) {
+        const c = codes.get(e.id);
+        if (c) lots.push({ ...asRefugo(toPublicLot({ id: e.id, lot: c.lot, farm: e.farm, entryIds: [e.id] }, new Map([[e.id, e]]))), suffix: c.suffix });
+      }
+      // registrado como refugo no desembarque: o lote de refugo do quadro, sem letra
+      const loose = new Map(mine.filter((e) => !hasOriginLot(e)).map((e) => [e.id, e]));
+      lots.push(...publicLots.filter((l) => l.kind === "REFUGO").map((l) => asRefugo(toPublicLot(l, loose))));
+    }
+    const visible = lots.filter((l) => l.quantity > 0);
+    return <Catalog key={current?.id ?? "none"} lots={visible} auctions={auctions} current={current} viewer={viewer} />;
   } catch (e) {
     // banco fora do ar: mostra um aviso amigável em vez de erro 500
     console.error("Catálogo indisponível:", e.message);
