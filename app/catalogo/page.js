@@ -1,5 +1,5 @@
 import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLots } from "../../lib/db";
-import { hasOriginLot, toPublicLot } from "../../lib/catalog";
+import { toPublicLot } from "../../lib/catalog";
 import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
 import { getSessionUser } from "../../lib/auth";
@@ -25,8 +25,9 @@ export default async function CatalogPage({ searchParams }) {
     const strip = ({ refugo, reasons, mediaCount, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) });
     const normal = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
     // lote de refugo do quadro: todos veem, com a etiqueta Refugo e sem fazenda, motivo, fotos, vídeo ou destino.
-    // Entram só os refugos registrados no desembarque e ainda no recinto; os separados de um lote (12A, 12B…) ficam só na aba Refugos.
-    const loose = new Map(entries.filter((e) => e.kind === "REFUGO" && !hasOriginLot(e) && !e.destino).map((e) => [e.id, e]));
+    // Entram os refugos do lote ainda no recinto, inclusive os separados de outro lote e vinculados a ele;
+    // o separado que não está em lote de refugo (12A, 12B…) fica só na aba Refugos.
+    const loose = new Map(entries.filter((e) => e.kind === "REFUGO" && !e.destino).map((e) => [e.id, e]));
     const lots = publicLots
       .map((l) => (l.kind === "REFUGO" ? { ...strip(toPublicLot(l, loose)), farm: null, video: null, refugo: true } : strip(toPublicLot(l, normal))))
       .filter((l) => l.quantity > 0);
