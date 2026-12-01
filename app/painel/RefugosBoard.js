@@ -47,8 +47,8 @@ export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
       <div className="rf-secret" role="note">
         <Icon name="lock" size={16} />
         <span>{isCriador
-          ? "Informação sigilosa: só você e a equipe do recinto veem estes refugos."
-          : "Informação sigilosa: refugos não aparecem no catálogo. Cada refugo é do criador cadastrado na fazenda (para corrigir, troque o Criador na aba Fazenda), e cada criador vê apenas os seus."}</span>
+          ? "Informação sigilosa: só você e a equipe do recinto veem os detalhes destes refugos. No catálogo aparecem só os lotes de refugo, sem a fazenda nem o motivo."
+          : "Informação sigilosa: no catálogo aparecem só os lotes de refugo, sem a fazenda nem o motivo; refugos separados de um lote (ex.: 01A) não aparecem. Cada refugo é do criador cadastrado na fazenda (para corrigir, troque o Criador na aba Fazenda), e cada criador vê apenas os seus."}</span>
       </div>
 
       <dl className="kpis">
