@@ -3,7 +3,6 @@ import { farmInput } from "./shared";
 import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
 import { STAFF } from "../../../../lib/roles";
-import { getUser } from "../../../../lib/users";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +24,13 @@ export async function POST(request) {
   const b = await readJson(request);
   const { data: input, error } = farmInput(b);
   if (error) return fail(error, 400);
-  const data = { ...input, criadorId: null, criadorName: null };
-  // Criador (usuário do vendedor) dono desta fazenda — os refugos dela já saem vinculados a ele
-  if (b.criadorId) {
-    const u = typeof b.criadorId === "string" ? await getUser(b.criadorId).catch(() => null) : null;
-    if (!u || u.role !== "CRIADOR" || !u.active) return fail("Criador não encontrado ou inativo.", 400);
-    data.criadorId = u._id.toString();
-    data.criadorName = u.name;
-  }
+  // Criador (usuário do vendedor) dono desta fazenda — obrigatório; os refugos dela já saem vinculados a ele.
+  // addFarm confere na transação se ele ainda é Criador ativo.
+  if (typeof b.criadorId !== "string" || !b.criadorId) return fail("Selecione o criador da fazenda.", 400);
 
   try {
-    const farm = await addFarm(data);
-    await logEvent({ type: "farm.create", request, user, message: `${user.name} cadastrou a fazenda ${data.farmName}`, meta: { farmId: farm.id, farm: data.farmName, criador: data.criadorName } });
+    const farm = await addFarm(input, b.criadorId);
+    await logEvent({ type: "farm.create", request, user, message: `${user.name} cadastrou a fazenda ${farm.farmName}`, meta: { farmId: farm.id, farm: farm.farmName, criador: farm.criadorName } });
     return json(farm, 201);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);

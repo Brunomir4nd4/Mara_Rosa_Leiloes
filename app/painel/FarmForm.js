@@ -15,9 +15,19 @@ const FIELDS = [
   { key: "phone", id: "farm-phone", label: "Telefone" },
   { key: "farmName", id: "farm-name", label: "Nome da fazenda" },
   { key: "cnpj", id: "farm-cnpj", label: "CNPJ" },
+  { key: "criadorId", id: "farm-criador", label: "Criador" },
 ];
 
-function validate(form, existing) {
+// Toda fazenda tem um Criador. Fazendas antigas podem estar sem ou com um Criador que foi desativado:
+// "sem" | "inativo" | "" (ok). `criadores` null = lista ainda não carregada (não acusa inativo).
+export function criadorPendente(farm, criadores) {
+  if (!farm?.criadorId) return "sem";
+  if (Array.isArray(criadores) && !criadores.some((c) => c.id === farm.criadorId)) return "inativo";
+  return "";
+}
+
+// `withCriador`: só no cadastro novo (a edição do cartão não mexe no Criador; ele é trocado no próprio cartão)
+function validate(form, existing, withCriador = false) {
   const errors = {
     cpf: !form.cpf ? "Informe o CPF do titular." : !isValidCpf(form.cpf) ? "CPF inválido. Confira os 11 números." : "",
     ownerName: form.ownerName.trim().length >= 3 ? "" : "Informe o nome completo do titular.",
@@ -26,6 +36,7 @@ function validate(form, existing) {
       ? "Informe o nome da fazenda."
       : existing.has(form.farmName.trim().toLowerCase()) ? "Já existe uma fazenda com esse nome." : "",
     cnpj: form.cnpj && !isValidCnpj(form.cnpj) ? "CNPJ inválido. Confira os 14 caracteres." : "",
+    criadorId: withCriador && !form.criadorId ? "Selecione o criador da fazenda." : "",
   };
   return Object.fromEntries(Object.entries(errors).filter(([, v]) => v));
 }
@@ -87,7 +98,11 @@ function FarmEditor({ farm, records, onSave, onCancel, dismissRef }) {
   );
 }
 
-export default function FarmForm({ records, criadores = [], onAdd, onCriadorChange, onEdit }) {
+export default function FarmForm({ records, criadores, criadoresErro = false, onRetryCriadores, onAdd, onCriadorChange, onEdit }) {
+  const lista = criadores ?? [];
+  // sem Criador ativo não dá para cadastrar (o Curral não cria usuários: pede para TI/Administrativo)
+  const semCriadores = Array.isArray(criadores) && criadores.length === 0;
+  const bloqueado = criadoresErro || criadores == null || semCriadores;
   const [editing, setEditing] = useState(null); // id da fazenda em edição
   const [form, setForm] = useState(EMPTY);
   const [touched, setTouched] = useState({});
@@ -100,7 +115,7 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
   const edit = async (id) => { if (await (editorDismiss.current?.() ?? true)) setEditing(id); };
 
   const existing = new Set(records.map((r) => r.farmName.trim().toLowerCase()));
-  const errors = validate(form, existing);
+  const errors = validate(form, existing, true);
   const show = (key) => (submitted || touched[key]) && errors[key];
   const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
   const set = (key, value) => {
@@ -191,11 +206,20 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
               value={form.cnpj} onChange={(e) => set("cnpj", maskCnpj(e.target.value))} onBlur={() => touch("cnpj")} />
             <FieldError id="farm-cnpj-err" message={show("cnpj")} />
           </div>
-          <div className="fld wide">
-            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">(opcional — os refugos desta fazenda saem vinculados a ele; trocar depois corrige os dos leilões em andamento)</span></label>
-            <Select id="farm-criador" value={form.criadorId} onChange={(v) => set("criadorId", v)} placeholder="Selecione o criador…"
-              options={[{ value: "", label: "Sem criador", hint: "Pode definir depois na lista abaixo" }, ...criadores.map((c) => ({ value: c.id, label: c.name }))]} />
-            {criadores.length === 0 && <p className="hint">Nenhum usuário Criador cadastrado. Crie em Admin → Usuários com a função Criador.</p>}
+          <div className={fieldClass("criadorId", " wide")}>
+            <label htmlFor="farm-criador">Criador (usuário do vendedor) <span className="opt">— os refugos desta fazenda saem vinculados a ele; trocar depois corrige os dos leilões em andamento</span></label>
+            <Select id="farm-criador" value={form.criadorId} onChange={(v) => set("criadorId", v)} onBlur={() => touch("criadorId")}
+              invalid={Boolean(show("criadorId"))} describedBy={show("criadorId") ? "farm-criador-err" : "farm-criador-hint"}
+              placeholder={criadoresErro ? "Não foi possível carregar os criadores" : criadores == null ? "Carregando criadores…" : semCriadores ? "Nenhum criador cadastrado" : "Selecione o criador…"}
+              options={lista.map((c) => ({ value: c.id, label: c.name }))} />
+            <FieldError id="farm-criador-err" message={show("criadorId")} />
+            {criadoresErro ? (
+              <p className="hint" id="farm-criador-hint">
+                Não foi possível carregar a lista de criadores. <button type="button" className="linkish" onClick={onRetryCriadores}>Tentar de novo</button>
+              </p>
+            ) : semCriadores ? (
+              <p className="hint" id="farm-criador-hint">Toda fazenda precisa de um Criador e ainda não há nenhum. Peça à TI ou ao Administrativo para criar em Admin → Usuários, com a função Criador.</p>
+            ) : null}
           </div>
         </div>
         {submitError && (
@@ -204,7 +228,7 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
             <div><strong>Não foi possível salvar</strong><p>{submitError}</p></div>
           </div>
         )}
-        <button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar fazenda"}</button>
+        <button type="submit" disabled={saving || bloqueado}>{saving ? "Salvando…" : "Salvar fazenda"}</button>
       </form>
 
       <h2>Fazendas registradas</h2>
@@ -216,8 +240,8 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
       ) : (
         // cartões com todos os dados (sem tabela para arrastar para o lado)
         <div className="farm-cards">
-          {records.map((r) => (
-            <article key={r.id} className={`farm-card${editing === r.id ? " editing" : ""}`}>
+          {records.map((r) => { const pend = criadorPendente(r, criadores); return (
+            <article key={r.id} className={`farm-card${editing === r.id ? " editing" : ""}${pend ? " cr-pend" : ""}`}>
               <header>
                 <span className="farm-card-t">
                   <strong>{r.farmName}</strong>
@@ -239,15 +263,21 @@ export default function FarmForm({ records, criadores = [], onAdd, onCriadorChan
                 <div><dt>CPF</dt><dd>{r.cpf}</dd></div>
                 <div><dt>CNPJ</dt><dd>{r.cnpj || "—"}</dd></div>
               </dl>
-              <div className="farm-card-cr">
+              <div className={`farm-card-cr${pend ? " pend" : ""}`}>
                 <span id={`farm-cr-l-${r.id}`}>Criador vinculado</span>
-                <Select id={`farm-cr-${r.id}`} value={r.criadorId ?? ""} onChange={(v) => onCriadorChange?.(r, v || null)} ariaLabel={`Criador da ${r.farmName}`}
-                  options={[{ value: "", label: "Sem criador" }, ...criadores.map((c) => ({ value: c.id, label: c.name })),
-                    ...(r.criadorId && !criadores.some((c) => c.id === r.criadorId) ? [{ value: r.criadorId, label: `${r.criadorName ?? "Criador"} (inativo)`, disabled: true }] : [])]} />
+                <Select id={`farm-cr-${r.id}`} value={r.criadorId ?? ""} onChange={(v) => v && v !== r.criadorId && onCriadorChange?.(r, v)} ariaLabel={`Criador da ${r.farmName}`}
+                  invalid={Boolean(pend)} describedBy={pend ? `farm-cr-p-${r.id}` : undefined} placeholder="Defina o criador…"
+                  options={[...lista.map((c) => ({ value: c.id, label: c.name })),
+                    ...(pend === "inativo" ? [{ value: r.criadorId, label: `${r.criadorName ?? "Criador"} (inativo)`, disabled: true }] : [])]} />
+                {pend && (
+                  <p className="farm-cr-pend" id={`farm-cr-p-${r.id}`} role="note">
+                    {pend === "sem" ? "Fazenda sem criador: os refugos dela ficam sem dono. Defina o criador." : "O criador desta fazenda foi desativado. Escolha outro."}
+                  </p>
+                )}
               </div>
               </>)}
             </article>
-          ))}
+          ); })}
         </div>
       )}
     </>
