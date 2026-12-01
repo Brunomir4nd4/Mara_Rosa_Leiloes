@@ -24,6 +24,7 @@ const ROLE_ICONS = {
   TI: "M4 5h16v11H4zm-2 13h20v2H2zM9 9l-2 2 2 2m6-4 2 2-2 2",
   ADMINISTRATIVO: "M6 2h9l5 5v15H6zm8 1v5h5M9 12h8M9 16h8",
   CURRAL: "M3 21V9l9-6 9 6v12h-6v-7H9v7zm2-9h14",
+  PISTA: "M13 3l8 8-3 3-8-8zM12 10l-8 8 2 2 8-8M4 21h9",
   CRIADOR: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6M17 3l2 2-2 2",
 };
 
@@ -223,7 +224,7 @@ function UsersPanel({ me, api, push }) {
           <div key={r} className={`r-${r.toLowerCase()}`}>
             <dt>{ROLE_INFO[r].label}</dt>
             <dd>{users ? counts[r] : "–"}</dd>
-            <p>{{ TI: "Todas as abas", ADMINISTRATIVO: "Todas as abas", CURRAL: "Recinto, sem Pista e Admin", CRIADOR: "Só os próprios refugos" }[r]}</p>
+            <p>{{ TI: "Todas as abas", ADMINISTRATIVO: "Todas as abas", CURRAL: "Recinto, sem Pista e Admin", PISTA: "Vendedores de pista", CRIADOR: "Só os próprios refugos" }[r]}</p>
           </div>
         ))}
       </dl>

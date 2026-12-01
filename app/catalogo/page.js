@@ -1,4 +1,4 @@
-import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLots } from "../../lib/db";
+import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLotStatus, listPublicLots } from "../../lib/db";
 import { toPublicLot } from "../../lib/catalog";
 import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
@@ -19,7 +19,9 @@ export default async function CatalogPage({ searchParams }) {
     const asked = String((await searchParams)?.leilao ?? "");
     const def = (await defaultAuctionId())?.toString();
     const current = auctions.find((a) => a.id === asked) ?? auctions.find((a) => a.id === def) ?? auctions[0] ?? null;
-    const [entries, publicLots] = await Promise.all([listEntries(current?.id), current ? listPublicLots(current.id) : []]);
+    const [entries, publicLots, statuses] = await Promise.all([
+      listEntries(current?.id), current ? listPublicLots(current.id) : [], current ? listPublicLotStatus(current.id) : [],
+    ]);
     // refugos (animais com problema) não aparecem para o público
     const entriesById = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
     const lots = publicLots
@@ -27,7 +29,7 @@ export default async function CatalogPage({ searchParams }) {
       // sem campos internos de refugo no que vai para o navegador do cliente
       .map(({ refugo, reasons, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) }))
       .filter((l) => l.quantity > 0);
-    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} />;
+    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} statuses={statuses} />;
   } catch (e) {
     // banco fora do ar: mostra um aviso amigável em vez de erro 500
     console.error("Catálogo indisponível:", e.message);

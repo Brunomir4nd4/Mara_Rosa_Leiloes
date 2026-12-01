@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { label, lotTitle, summarize } from "../../lib/catalog";
-import { EMPTY_PISTA, PISTA_STATUS, STATUS_INFO, TERMS, brl, validatePista } from "../../lib/pista";
+import { EMPTY_PISTA, PISTA_STATUS, STATUS_INFO, TERMS, brl, channelLabel, validatePista } from "../../lib/pista";
 import LotPicker from "./LotPicker";
 import Icon from "../_ui/Icon";
-import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
+import { useConfirmLeave } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => n.toLocaleString("pt-BR");
@@ -40,29 +40,30 @@ function Field({ id, label: text, error, help, children, wide }) {
 }
 
 /* ---------- Console do lote em pista ---------- */
+// Vendedor e canal da venda ficam na aba "Fila dos vendedores": o resultado do lote não mexe neles.
 function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate, onPick, locked }) {
-  const [form, setForm] = useState({ ...EMPTY_PISTA, ...(lot.pista ?? {}) });
+  const initial = useMemo(() => ({ ...EMPTY_PISTA, ...(lot.pista ?? {}) }), [lot]);
+  const [form, setForm] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const errors = submitted ? validatePista(form) : {};
   const set = (key, value) => { setForm((f) => ({ ...f, [key]: value })); setServerError(""); };
-  const original = JSON.stringify({ ...EMPTY_PISTA, ...(lot.pista ?? {}) });
-  const dirty = JSON.stringify(form) !== original;
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const q = summary.quantity;
-
-  // alterações não salvas: o painel pergunta antes de trocar de lote, de aba ou de leilão
-  useUnsavedChanges(dirty && !locked && !saving, `o resultado do lote ${pad(lot.lot)} na Pista`);
 
   async function save(goNext) {
     setSubmitted(true);
     const errs = validatePista(form);
     const firstKey = ["status", "value", "buyer", "term", "proposal", "ownerAsk"].find((k) => errs[k]);
     if (firstKey) { document.getElementById(`ps-${firstKey}`)?.focus(); return; }
+    // sem vendedor e canal: o servidor mantém os que estão no banco
+    const { status, value, buyer, term, proposal, ownerAsk } = form;
+    const payload = { status, value, buyer, term, proposal, ownerAsk };
     setSaving(true);
     try {
-      await onSave(lot, form);
+      await onSave(lot, payload);
       setSubmitted(false);
       if (goNext) onNavigate(1, true);
     } catch (err) {
@@ -168,6 +169,14 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
           )}
         </div>
 
+        {form.status === "ARREMATADO" && (
+          <p className="seg-hint ring-channel">
+            {initial.seller
+              ? <>Vendedor: <b>{initial.seller.name}</b>{initial.channel ? ` · ${channelLabel(initial.channel)}` : ""}. Para corrigir, use a aba “Fila dos vendedores”.</>
+              : "Ao salvar como Arrematado, o lote vai para a “Fila dos vendedores”, onde o vendedor registra o nome e o canal."}
+          </p>
+        )}
+
         {serverError && (
           <div className="vbox" role="alert">
             <span className="vbox-ico" aria-hidden="true">!</span>
@@ -205,14 +214,17 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
     [lots, entriesById]
   );
 
-  // começa no último lote aberto (sessão) ou no primeiro que ainda está aguardando
+  const pending = (r) => r.status === "AGUARDANDO";
+
+  // começa no último lote aberto (sessão) ou no primeiro pendente
   useEffect(() => {
     if (current == null && rows.length) {
       let saved = null;
       try { saved = sessionStorage.getItem("pista:lote"); } catch {}
       const found = rows.find((r) => r.lot.id === saved);
-      setCurrent((found ?? rows.find((r) => r.status === "AGUARDANDO") ?? rows[0]).lot.id);
+      setCurrent((found ?? rows.find(pending) ?? rows[0]).lot.id);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, current]);
   useEffect(() => {
     if (current) { try { sessionStorage.setItem("pista:lote", current); } catch {} }
@@ -231,10 +243,10 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
   const index = Math.max(0, rows.findIndex((r) => r.lot.id === current));
   const active = rows[index];
 
-  // navegação: ao salvar e avançar, pula para o próximo lote ainda aguardando (se houver)
+  // navegação: ao salvar e avançar, pula para o próximo lote pendente (se houver)
   function navigate(step, afterSave) {
     if (afterSave) {
-      const next = rows.slice(index + 1).find((r) => r.status === "AGUARDANDO") ?? rows[index + 1];
+      const next = rows.slice(index + 1).find(pending) ?? rows[index + 1];
       if (next) setCurrent(next.lot.id);
       return;
     }
@@ -282,7 +294,7 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
         </div>
       </dl>
 
-      <RingConsole locked={locked} key={active.lot.id + (active.lot.pista?.updatedAt ?? "")} lot={active.lot} summary={active.s} entryRows={rowsOf(active.lot)}
+      <RingConsole locked={locked} key={active.lot.id + (active.lot.pista?.updatedAt ?? "") + (active.lot.pista?.sellerAt ?? "")} lot={active.lot} summary={active.s} entryRows={rowsOf(active.lot)}
         rows={rows} index={index} onSave={onSave} onNavigate={navigate} onPick={go} />
 
       <section className="listing" aria-labelledby="listing-title">
@@ -320,7 +332,7 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
             <thead>
               <tr>
                 <th>Lote</th><th>Fazenda</th><th>Qtd.</th><th>Sexo / Tipo</th><th>Idade</th><th>Raça</th>
-                <th>Situação</th><th>Vlr lote</th><th>Comprador</th><th>Prazo</th>
+                <th>Situação</th><th>Vlr lote</th><th>Comprador</th><th>Prazo</th><th>Vendedor · canal</th>
               </tr>
             </thead>
             <tbody>
@@ -338,10 +350,11 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
                   <td className="num">{status === "ARREMATADO" ? brl(lot.pista.value) : status === "AGUARDANDO" ? "" : <span className="muted">prop. {brl(lot.pista?.proposal)}</span>}</td>
                   <td>{lot.pista?.buyer || ""}</td>
                   <td>{lot.pista?.term || ""}</td>
+                  <td>{status === "ARREMATADO" ? (lot.pista?.seller ? <>{lot.pista.seller.name}{lot.pista.channel && <span className="muted"> · {channelLabel(lot.pista.channel)}</span>}</> : <span className="muted">aguardando vendedor</span>) : ""}</td>
                 </tr>
               ))}
               {visible.length === 0 && (
-                <tr className="none"><td colSpan={10}>Nenhum lote com esse filtro.</td></tr>
+                <tr className="none"><td colSpan={11}>Nenhum lote com esse filtro.</td></tr>
               )}
             </tbody>
           </table>

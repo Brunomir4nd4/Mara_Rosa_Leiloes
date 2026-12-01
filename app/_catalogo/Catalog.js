@@ -7,6 +7,9 @@ import Icon from "../_ui/Icon";
 import PageTheme from "../_ui/PageTheme";
 import BrandLogo from "../_ui/BrandLogo";
 import { CountUp } from "../painel/Kpis";
+import { PUBLIC_STATUS_INFO } from "../../lib/pista";
+
+const LIVE_EVERY = 5000; // ms entre as consultas do status ao vivo
 
 const SEX_TABS = [
   { id: "ALL", label: "Todos" },
@@ -37,7 +40,98 @@ function QualityBadges({ qualities }) {
   );
 }
 
-function LotCard({ lot, index, onOpen }) {
+// Selo do status do lote na pista (ao vivo). "Aguardando" só aparece como "Próximo" no lote que vem a seguir.
+function StatusBadge({ status, next, inline }) {
+  if (next) return <span className={`lst lst-next${inline ? " inline" : ""}`}>Próximo na pista</span>;
+  if (!status || status === "AGUARDANDO") return null;
+  return <span className={`lst lst-${status.toLowerCase()}${inline ? " inline" : ""}`}>{PUBLIC_STATUS_INFO[status].label}</span>;
+}
+
+// Consulta o status dos lotes enquanto o leilão está em andamento (pausa com a aba do navegador escondida)
+function useLiveStatus(current, initial) {
+  const [list, setList] = useState(initial);
+  const [live, setLive] = useState(current?.status === "ANDAMENTO");
+  const id = current?.id;
+  useEffect(() => {
+    if (!live || !id) return;
+    let stop = false, busy = false, timer;
+    async function tick() {
+      if (busy || stop) return;
+      busy = true;
+      try {
+        if (document.visibilityState === "visible") {
+          const r = await fetch(`/api/catalogo/status?leilao=${id}`, { cache: "no-store" });
+          if (r.ok && !stop) {
+            const d = await r.json();
+            setList(d.lots);
+            if (d.auction.status !== "ANDAMENTO") setLive(false);
+          }
+        }
+      } catch {} finally {
+        busy = false;
+        if (!stop) timer = setTimeout(tick, LIVE_EVERY);
+      }
+    }
+    timer = setTimeout(tick, LIVE_EVERY);
+    // voltou para a aba: atualiza na hora
+    const onVis = () => { if (document.visibilityState === "visible" && !busy) { clearTimeout(timer); tick(); } };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); };
+  }, [live, id]);
+  return { list, live };
+}
+
+// Faixa "Ao vivo": último lote que saiu da pista, o próximo e o andamento
+function LiveBar({ live, last, next, done, total, sold, history, onOpen }) {
+  return (
+    <section className={`live${live ? " on" : ""}`} aria-label="Acompanhe os lotes na pista">
+      <div className="live-row" aria-live="polite">
+      <span className="live-tag"><i aria-hidden="true" />{live ? "Ao vivo" : "Resultado"}</span>
+      <div className="live-item">
+        <small>Último lote</small>
+        {last ? (
+          <button type="button" onClick={() => onOpen(last.id)}>
+            <b>Lote {lotNo(last.lot)}</b><StatusBadge status={last.status} inline />
+          </button>
+        ) : <span className="live-none">Nenhum lote passou pela pista ainda</span>}
+      </div>
+      {live && next && (
+        <div className="live-item">
+          <small>Próximo</small>
+          <button type="button" onClick={() => onOpen(next.id)}><b>Lote {lotNo(next.lot)}</b></button>
+        </div>
+      )}
+      <div className="live-item live-count">
+        <small>Andamento</small>
+        <span><b>{done}</b> de {total} lotes · <b>{sold}</b> {sold === 1 ? "arrematado" : "arrematados"}</span>
+        <span className="live-prog" aria-hidden="true"><span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></span>
+      </div>
+      </div>
+
+      {/* histórico: todos os lotes em sequência, cada um com o seu status */}
+      <div className="live-hist">
+        <small>Histórico da pista</small>
+        <ol>
+          {history.map((s) => {
+            const isNext = next?.id === s.id;
+            const st = isNext ? "next" : s.status.toLowerCase();
+            const text = isNext ? "Próximo" : PUBLIC_STATUS_INFO[s.status].label;
+            return (
+              <li key={s.id}>
+                <button type="button" className={`lh lh-${st}${last?.id === s.id ? " last" : ""}`} onClick={() => onOpen(s.id)}
+                  aria-label={`Lote ${s.lot}: ${text}. Ver detalhes`}>
+                  <b>{lotNo(s.lot)}</b><span>{text}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function LotCard({ lot, index, onOpen, status, next }) {
   const videoRef = useRef(null);
   const res = lot.video && resolutionLabel(lot.video.width, lot.video.height);
 
@@ -69,6 +163,7 @@ function LotCard({ lot, index, onOpen }) {
           )}
           <span className="lotno" aria-hidden="true"><small>Lote</small>{lotNo(lot.lot)}</span>
           {res && <span className="res">{res}</span>}
+          <StatusBadge status={status} next={next} />
         </div>
         <div className="info">
           <div className="info-head">
@@ -88,7 +183,7 @@ function LotCard({ lot, index, onOpen }) {
   );
 }
 
-function Player({ lot, onClose }) {
+function Player({ lot, onClose, status, next }) {
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -121,6 +216,7 @@ function Player({ lot, onClose }) {
             <div className="tags">
               <QualityBadges qualities={lot.qualities} />
               {res && <span className="res inline">{res}</span>}
+              <StatusBadge status={status} next={next} inline />
             </div>
             <dl>
               <div><dt>Quantidade</dt><dd>{plural(lot.quantity, "cabeça", "cabeças")}</dd></div>
@@ -178,8 +274,24 @@ function useCatalogEffects() {
 const fmtDay = (d) => (d ? d.split("-").reverse().join("/") : "");
 const longDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
 
-export default function Catalog({ lots, auctions = [], current = null, viewer = null }) {
+export default function Catalog({ lots, auctions = [], current = null, viewer = null, statuses = [] }) {
   useCatalogEffects();
+  const { list: liveList, live } = useLiveStatus(current, statuses);
+
+  // Status ao vivo só dos lotes que aparecem no catálogo
+  const pista = useMemo(() => {
+    const ids = new Set(lots.map((l) => l.id));
+    const shown = liveList.filter((s) => ids.has(s.id)).sort((a, b) => a.lot - b.lot);
+    const done = shown.filter((s) => s.status !== "AGUARDANDO");
+    const last = done.reduce((a, b) => (!a || (b.at ?? "") > (a.at ?? "") ? b : a), null);
+    const waiting = shown.filter((s) => s.status === "AGUARDANDO");
+    // próximo: o primeiro aguardando depois do último que saiu (ou o primeiro aguardando)
+    const next = last ? (waiting.find((s) => s.lot > last.lot) ?? waiting[0] ?? null) : null;
+    return {
+      shown, byId: new Map(shown.map((s) => [s.id, s.status])), last, next: live ? next : null,
+      done: done.length, total: shown.length, sold: done.filter((s) => s.status === "ARREMATADO").length,
+    };
+  }, [lots, liveList, live]);
   const [sex, setSex] = useState("ALL");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [sort, setSort] = useState("lot");
@@ -291,6 +403,11 @@ export default function Catalog({ lots, auctions = [], current = null, viewer = 
         <div style={{ "--i": 3 }}><dt>Fêmeas</dt><dd><CountUp value={heads - males} /></dd></div>
       </dl>
 
+      {pista.total > 0 && (live || pista.done > 0) && (
+        <LiveBar live={live} last={pista.last} next={pista.next} done={pista.done} total={pista.total} sold={pista.sold}
+          history={pista.shown} onOpen={(id) => setOpen(lots.find((l) => l.id === id) ?? null)} />
+      )}
+
       <section className="filters" aria-label="Filtros do catálogo">
         <div className="filters-top">
           <div className="tabs" role="tablist" aria-label="Sexo" style={{ "--idx": sexIndex, "--n": SEX_TABS.length }}>
@@ -351,7 +468,9 @@ export default function Catalog({ lots, auctions = [], current = null, viewer = 
         <p className="cat-empty">Nenhum lote com esses filtros. <button type="button" className="clear" onClick={clear}>Limpar filtros</button></p>
       ) : (
         <ul className="grid-lots" key={`${sex}|${JSON.stringify(filters)}|${sort}|${search}`}>
-          {visible.map((l, i) => <LotCard key={l.id} lot={l} index={i} onOpen={setOpen} />)}
+          {visible.map((l, i) => (
+            <LotCard key={l.id} lot={l} index={i} onOpen={setOpen} status={pista.byId.get(l.id)} next={pista.next?.id === l.id} />
+          ))}
         </ul>
       )}
 
@@ -363,7 +482,7 @@ export default function Catalog({ lots, auctions = [], current = null, viewer = 
 
       <footer className="cat-foot">Mara Rosa Leilões · A vitrine do boi</footer>
 
-      <Player lot={open} onClose={() => setOpen(null)} />
+      <Player lot={open} onClose={() => setOpen(null)} status={open && pista.byId.get(open.id)} next={!!open && pista.next?.id === open.id} />
     </div>
   );
 }

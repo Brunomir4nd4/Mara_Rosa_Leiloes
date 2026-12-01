@@ -590,6 +590,52 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
  font:800 13px var(--font-display),sans-serif;letter-spacing:.12em;text-transform:uppercase;backdrop-filter:blur(4px)}
 .res.inline{position:static}
 
+/* Catálogo ao vivo: selo do status do lote na pista */
+.lst{--c:var(--mut);position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;
+ background:rgba(0,0,0,.72);color:var(--c);border:1px solid var(--c);font:800 13px var(--font-display),sans-serif;letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(4px)}
+.lst::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.lst.inline{position:static}
+.lst-arrematado{--c:#3ecf8e}
+.lst-nao_arrematado{--c:#ff9b8f}
+.lst-next{--c:var(--y)}
+.lst-next::before{animation:livePulse 1.4s ease-in-out infinite}
+/* faixa "Ao vivo" acima dos filtros */
+.cat .live{margin:0 0 24px;padding:14px 18px;border:1px solid var(--s3);border-radius:10px;background:linear-gradient(135deg,var(--s2),var(--s1))}
+.live-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px}
+/* histórico: todos os lotes em sequência com o status */
+.live-hist{margin-top:14px;padding-top:12px;border-top:1px solid var(--s3)}
+.live-hist small{display:block;margin-bottom:8px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+.live-hist ol{display:flex;flex-wrap:wrap;gap:8px;margin:0 -4px;padding:4px;list-style:none;max-height:196px;overflow-y:auto;overscroll-behavior:contain}
+.live-hist li{flex:none}
+.cat button.lh{--c:var(--mut2);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;line-height:1.2;padding:5px 10px 5px 6px;border-radius:8px;border:1px solid var(--ln1);
+ background:var(--s2);color:var(--txt2);font-size:13px;cursor:pointer;transition:border-color .2s,transform .2s}
+.lh b{min-width:30px;padding:2px 6px;border-radius:5px;background:var(--s3);color:var(--w);font:800 15px/1.2 var(--font-display),sans-serif;text-align:center}
+.cat button.lh:hover{border-color:var(--c);transform:translateY(-1px)}
+.cat button.lh-arrematado{--c:#3ecf8e;border-color:color-mix(in srgb,var(--c) 45%,transparent);color:var(--c)}
+.lh-arrematado b{background:var(--c);color:#06150e}
+.cat button.lh-nao_arrematado{--c:#ff9b8f;border-color:color-mix(in srgb,var(--c) 45%,transparent);color:var(--c)}
+.cat button.lh-next{--c:var(--y);border-color:var(--y);color:var(--y-ink)}
+.lh-nao_arrematado b{background:var(--c);color:#2a0d0a}
+.lh-next b{background:var(--y);color:var(--k)}
+.cat button.lh.last{box-shadow:0 0 0 2px var(--c)}
+.live-tag{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--s3);color:var(--txt2);
+ font:800 13px var(--font-display),sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.live-tag i{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.live.on .live-tag{background:rgba(255,77,77,.14);color:#ff6b6b}
+.live.on .live-tag i{background:#ff4d4d;animation:livePulse 1.4s ease-in-out infinite}
+.live-item{display:flex;flex-direction:column;gap:3px;min-width:0}
+.live-item small{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+.live-item button{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:0;border:0;background:none;color:var(--w);cursor:pointer;text-align:left}
+.live-item button b{font:800 22px/1.1 var(--font-display),sans-serif;color:var(--y-ink)}
+.live-item button:hover b{text-decoration:underline}
+.live-none{color:var(--txt2);font-size:14.5px}
+.live-count{flex:1 1 220px}
+.live-count b{color:var(--y-ink)}
+.live-prog{display:block;height:5px;margin-top:4px;border-radius:999px;background:var(--s3);overflow:hidden}
+.live-prog span{display:block;height:100%;background:var(--y);transition:width .6s var(--ease)}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.live.on .live-tag i,.lst-next::before{animation:none}}
+
 /* Selo de qualidade */
 .q{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font:800 13px var(--font-display),sans-serif;letter-spacing:.12em;text-transform:uppercase;border:1px solid}
 .q::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -1719,6 +1765,7 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .r-ti{--rc:#7cc4ff}
 .r-administrativo{--rc:#ffc94d}
 .r-curral{--rc:#6fd897}
+.r-pista{--rc:#c79bff}
 @media (max-width:760px){
  .dash .side>.who{margin:0 0 0 auto;padding:0;border:0;background:none}
  .dash .side>.who .who-txt{display:none}
@@ -3726,6 +3773,62 @@ html.as-full,html.as-full body{overflow:hidden}
 .ab.is-done .ab-lock{color:var(--w);font-weight:600}
 .lb-locked{margin:12px 0;padding:12px 14px;border:1px dashed var(--ln2);border-radius:10px;color:var(--txt2);font-size:13.5px}
 .ring-form.is-locked{opacity:.6}
+/* Pista: canal do arremate (usuário Pista só altera isso; o resto fica apagado) */
+.ring-channel{margin:16px 0 0;padding:0;border:0}
+.ring-channel legend{margin-bottom:8px;font:700 13px var(--font-display),sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--txt2)}
+/* escritório: vendedor (select) + canal lado a lado */
+.ring-seller{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.ring-seller>.sel,.ring-seller>div:first-child{min-width:220px;flex:0 1 280px}
+.ring-seller .terms{margin:0}
+/* Pista do vendedor: fila de lotes arrematados para registrar o nome e o canal */
+/* fila: 4 quadros (o valor em dinheiro ganha mais espaço) */
+.sq .ps-stats{grid-template-columns:1.1fr .8fr 1.6fr .9fr}
+@media (max-width:760px){.sq .ps-stats{grid-template-columns:1fr 1fr}}
+.sq-sec{margin-top:22px}
+.sq-sec h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font:800 20px var(--font-display),sans-serif;letter-spacing:.02em}
+.sq-sec h2 small{color:var(--mut);font:600 12px var(--font-body,inherit);letter-spacing:.08em;text-transform:uppercase}
+.sq-live{width:9px;height:9px;border-radius:50%;background:#ff4d4d;animation:livePulse 1.4s ease-in-out infinite}
+.sq-list{display:grid;gap:12px}
+.sq-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px 20px;padding:14px 18px;border:1px solid var(--ln1);border-radius:12px;
+ background:linear-gradient(135deg,var(--s2),var(--s1));border-left:4px solid var(--c-arr)}
+.sq-card.mine{border-left-color:var(--y)}
+.sq-no{display:flex;flex-direction:column;align-items:center;min-width:64px;font:800 34px/1 var(--font-display),sans-serif;color:var(--y-ink)}
+.sq-no small{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.sq-info{min-width:0}
+.sq-info h3{margin:0;font:800 19px var(--font-display),sans-serif}
+.sq-info>p{margin:2px 0 8px;color:var(--txt2);font-size:13.5px}
+.sq-info dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
+.sq-info dt{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.sq-info dd{margin:0;font-weight:700}
+.sq-act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.sq-act>span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.sq-act .terms{margin:0}
+.sq-edit{width:320px;max-width:100%;align-items:stretch}
+/* seleção do vendedor: o reset de botões da Pista apagava a borda e a largura */
+.dash .pista .sq-edit .sel{width:100%;--sel-h:42px}
+.dash .pista .sq-edit .sel button.sel-btn{width:100%;height:var(--sel-h);padding:0 14px 0 16px;border:1px solid var(--sel-bd);border-radius:var(--sel-r);
+ background:var(--sel-bg);color:var(--w);font:var(--sel-font);font-size:15px;letter-spacing:.02em}
+.dash .pista .sq-edit .sel button.sel-btn:hover:not(:disabled){background:var(--s3);border-color:var(--ln2)}
+.dash .pista .sq-edit .sel.open button.sel-btn{border-color:var(--y-ink)}
+.sq-edit .sel-list{min-width:260px}
+.sq-edit .sel-list li{white-space:nowrap}
+.sq-edit .terms{flex-wrap:wrap}
+.sq-save{display:flex;gap:8px;margin-top:2px}
+.dash .pista .sq-save button{padding:8px 16px;border-radius:8px;font:800 15px var(--font-display),sans-serif;letter-spacing:.05em;transition:all .2s}
+.dash .pista .sq-save button.ghost{background:transparent;color:var(--w);border:1px solid var(--ln2)}
+.dash .pista .sq-save button.primary{background:var(--y);color:var(--k);border:0}
+.sq-who{font:800 18px var(--font-display),sans-serif;color:var(--y-ink)}
+.sq-ch{color:var(--txt2);font-style:normal;font-size:13.5px}
+.sq-wait{color:var(--mut);font-size:13.5px}
+.sq-note{margin:12px 0 0;color:var(--txt2);font-size:13.5px}
+/* escritório na Pista: troca entre o resultado dos lotes e a fila dos vendedores */
+.dash .pv-switch{display:inline-flex;gap:4px;margin:0 0 16px;padding:4px;border:1px solid var(--ln1);border-radius:12px;background:var(--s1)}
+.dash .pv-switch button{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;width:auto;padding:8px 16px;border:0;border-radius:9px;background:none;color:var(--txt2);
+ font:700 15px var(--font-display),sans-serif;letter-spacing:.03em;cursor:pointer}
+.dash .pv-switch button.on{background:var(--y);color:var(--k)}
+.dash .pv-switch em{min-width:20px;padding:1px 7px;border-radius:999px;background:#ff4d4d;color:#fff;font:800 12px/1.4 var(--font-display),sans-serif;font-style:normal;text-align:center}
+@media (max-width:760px){.sq-card{grid-template-columns:auto 1fr}.sq-act{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.sq-live{animation:none}}
 /* Catálogo: conta do cliente (Entrar / Cadastre-se / Olá · Sair) */
 .cat-account{display:inline-flex;align-items:center;gap:8px}
 .cat .ca-in,.cat .ca-signup,.cat button.ca-out{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--ln2);background:var(--s2);color:var(--w);font:800 13px var(--font-display),sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:border-color .2s,background .2s}

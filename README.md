@@ -35,10 +35,11 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 | **TI** | Todas, inclusive Vendas e Admin (com **Infra e logs** e **Cadastros e acessos**) | Cria e altera qualquer usuário |
 | **Administrativo** | Todas, inclusive Vendas e Admin (sem Infra e logs nem Cadastros e acessos) | Não cria nem altera usuários de TI |
 | **Curral** | Fazenda, Desembarque, Lotes e Refugos (+ Chat) | Sem Pista, Retirada, Vendas, relatórios, Admin e valores do leilão |
+| **Pista** | Só Pista (+ Chat) | Vendedor de pista (um login por vendedor): na aba Pista vê a **fila dos vendedores** e registra no próprio nome os lotes arrematados que vendeu, com o canal. Vê valor e comprador; não altera o resultado do lote |
 | **Criador** | Só Refugos (+ Chat) | Vendedor/produtor: vê apenas os refugos vinculados a ele (fotos e vídeos inclusive) |
 | **Cliente** | Nenhuma (não entra no painel) | Comprador que se cadastrou pelo site em `/cadastro`. Acessa o catálogo; não aparece em Admin → Usuários nem no chat |
 
-- **Abas por usuário** (Admin → Abas por usuário, TI e Administrativo): a tabela acima é o padrão de cada função. Num quadro com os usuários nas linhas e as abas nas colunas, dá para dar ou tirar qualquer aba de um usuário de **Curral** ou **Criador**; cada clique salva na hora, o contorno amarelo marca o que foge do padrão e **Padrão** volta ao normal. As abas da TI e do Administrativo não mudam (nem pela TI). Curral ou Criador com a aba Admin veem lá só os **Vídeos do catálogo**. O servidor confere as abas em cada rota (aba tirada = dados bloqueados; aba dada = dados liberados, ex.: Curral com Pista vê e salva os valores da Pista) e o painel atualiza o menu ao trocar de aba ou voltar para a janela. Mudar a função volta as abas ao padrão da nova função. Quem tem abas personalizadas ganha o selo *Abas personalizadas* em Admin → Usuários.
+- **Abas por usuário** (Admin → Abas por usuário, TI e Administrativo): a tabela acima é o padrão de cada função. Num quadro com os usuários nas linhas e as abas nas colunas, dá para dar ou tirar qualquer aba de um usuário de **Curral**, **Pista** ou **Criador**; cada clique salva na hora, o contorno amarelo marca o que foge do padrão e **Padrão** volta ao normal. As abas da TI e do Administrativo não mudam (nem pela TI). Curral ou Criador com a aba Admin veem lá só os **Vídeos do catálogo**. O servidor confere as abas em cada rota (aba tirada = dados bloqueados; aba dada = dados liberados, ex.: Curral com Pista vê e salva os valores da Pista) e o painel atualiza o menu ao trocar de aba ou voltar para a janela. Mudar a função volta as abas ao padrão da nova função. Quem tem abas personalizadas ganha o selo *Abas personalizadas* em Admin → Usuários.
 - A função é conferida no servidor a cada requisição: mudar a função ou desativar alguém vale na hora (desativar e trocar a senha de outra pessoa encerra as sessões dela).
 - Ninguém desativa o próprio usuário nem muda a própria função, e sempre fica pelo menos um TI ativo.
 - **Refugos são sigilosos**: nunca aparecem no catálogo. Cada refugo sai vinculado ao Criador cadastrado na fazenda (aba Fazenda; o Desembarque só mostra quem é), e o Criador fica **fixo** no refugo (a aba Refugos só mostra; para corrigir, troque o Criador da fazenda na aba Fazenda — todos os refugos dela em leilões em andamento passam para o novo Criador; os de leilões finalizados não mudam); cada Criador vê só os seus, e os anexos de outros ficam bloqueados para ele.
@@ -53,12 +54,13 @@ Essas são as **contas do sistema** (função TI): garantem acesso mesmo com o b
 - O leilão **nasce no Desembarque**: só lá TI e Administrativo criam, editam e **finalizam**. As outras telas só mostram e trocam o leilão.
 - **Finalizado não volta atrás**: não reabre nem aceita alteração (desembarque, lotes, quantidade de lotes, pista, retirada, vídeos, anexos, GTA e dono de refugo — tudo bloqueado também no servidor, com 409). Fica só para consulta: catálogo, vídeos e relatórios.
 - **Catálogo**: o cliente escolhe o leilão pela data (`/catalogo?leilao=<id>`); sem escolha, abre o leilão em andamento mais próximo.
+- **Catálogo ao vivo**: com o leilão em andamento, a faixa **Ao vivo** mostra o último lote que saiu da pista (com o status), o próximo e o andamento, e o **Histórico da pista** lista todos os lotes em sequência com o status de cada um (clicar abre o lote). Os cartões ganham o selo **Arrematado**, **Não arrematado** ou **Próximo na pista**. A página consulta `/api/catalogo/status` a cada 5 s (pausa com a aba do navegador escondida). O público vê só número e status: **Defendido aparece como Não arrematado**, e valores, comprador, vendedor e canal nunca vão para o catálogo. Leilão finalizado mostra o mesmo quadro como **Resultado**, sem consultar.
 - Migração automática: os dados de antes (um leilão só) viraram o primeiro leilão, uma única vez (marca em `settings`).
 
 ### Relatório de vendas (aba Vendas)
 
 - Resultado dos leilões vindo da Pista, com filtros por **período** (calendário próprio e atalhos Hoje / 7 dias / 30 dias / Este ano), **leilão**, **fazenda**, **comprador**, **raça** e **situação**.
-- Total vendido, lotes e cabeças vendidas, média por cabeça e por lote, vendas por lote, por comprador, por fazenda e por dia de leilão.
+- Total vendido, lotes e cabeças vendidas, média por cabeça e por lote, vendas por lote, por comprador, por fazenda, por dia de leilão, **por vendedor** e **por canal de venda** (lotes sem registro entram em "Sem vendedor" / "Sem canal"). Cada venda mostra o vendedor e o canal.
 - **Visualizar relatório** e **Exportar PDF** abrem `/painel/vendas` com os mesmos filtros, no mesmo padrão visual do relatório de pista. A data da venda é a data do leilão.
 - Só TI e Administrativo (tem valores e compradores).
 
@@ -112,6 +114,7 @@ O botão do emblema no canto do painel abre o assistente: perguntas prontas e pe
 | `/api/admin/sales` | TI e Administrativo | Dados do relatório de vendas |
 | `/api/admin/infra`, `/api/admin/logs` | só TI | Métricas, saúde e registro de eventos |
 | `/api/admin/*` | logado | API do painel (fazendas, desembarques, lotes, pista, quantidade de lotes) |
+| `/api/catalogo/status` | público | Status de cada lote na pista para o catálogo ao vivo (`?leilao=<id>`; só número e status) |
 | `/api/health` | público | Verifica a conexão com o MongoDB |
 
 ## Fluxo do painel
@@ -120,7 +123,9 @@ O botão do emblema no canto do painel abre o assistente: perguntas prontas e pe
 0. **Leilão** – no Desembarque, TI ou Administrativo cria o leilão (nome, data, quantidade de lotes). Todas as etapas abaixo são do leilão escolhido na barra do topo.
 2. **Desembarque** – registra o gado que chegou de cada fazenda (sem número de lote), no leilão em andamento escolhido. A categoria (bezerros, garrotes, novilhas…) é calculada pelo sexo + idade.
 3. **Lotes** – quadro de lotes do leilão (40 por padrão, ajustável no painel até 500; cada leilão começa do lote 1). Clique em um lote disponível, escolha a fazenda e marque os registros do desembarque dela. Só lotes vinculados aparecem no catálogo público. Para **mudar o número** de um lote, arraste-o no quadro para outro número (ou use "Mudar o número do lote" no detalhe, no celular): número livre = o lote vai para ele; número ocupado = os dois trocam. Só o número muda — fazenda, gado, pista, vídeo e retiradas continuam com cada lote (`POST /api/admin/lots/:id/move`; bloqueado em leilão finalizado).
-4. **Pista** – durante o leilão, registra o resultado de cada lote (arrematado, defendido, não arrematado) com valor, comprador, prazo, proposta e valor pretendido. Lotes de refugo não entram na pista.
+4. **Pista** – durante o leilão, registra o resultado de cada lote (arrematado, defendido, não arrematado) com valor, comprador, prazo, proposta e valor pretendido. Prazos sugeridos: **À vista, 3, 7, 15 e 30 dias** (o campo aceita outro prazo digitado). Lotes de refugo não entram na pista.
+   - **Vendedor e canal da venda**: ao salvar um lote como Arrematado, ele cai na **fila dos vendedores**. Cada vendedor (usuário Pista) vê a fila "Arrematados aguardando vendedor" (atualiza a cada 5 s, com valor, comprador e prazo) e, se foi ele que vendeu, clica no canal — **Canal · WhatsApp**, **Canal · YouTube** ou **Pessoal** — e o lote fica no nome dele (o nome vem do login). Vale o primeiro: lote já registrado por outro vendedor é recusado com o nome de quem registrou. Em **Meus arremates** ele vê o que registrou e o total, e pode trocar o canal.
+   - **Escritório**: na aba Pista, TI e Administrativo trocam entre **Resultado dos lotes** e **Fila dos vendedores** (com a quantidade de lotes sem vendedor). Na fila, cada lote tem a lista de vendedores e os canais com **Salvar** para definir ou corrigir. Salvar o resultado do lote nunca apaga o vendedor e o canal já registrados; voltar o lote para outra situação limpa os dois. Guardado em `lots.pista.seller` (`{ id, name }`), `lots.pista.channel` e `lots.pista.sellerAt`; lista de vendedores em `GET /api/admin/sellers`.
 5. **Retirada** – o comprador busca o gado arrematado (pode ser em várias viagens). Saldo do lote = cabeças do desembarque − retiradas; nunca fica negativo. Registra data/hora e o caminhão de saída.
 
 O desembarque guarda também o caminhão que trouxe o gado (motorista, modelo e placa).

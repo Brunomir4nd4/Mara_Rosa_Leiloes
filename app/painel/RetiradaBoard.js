@@ -8,7 +8,7 @@ import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach"
 import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
-import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
+import { useConfirmLeave } from "./unsaved";
 import { useConfirm } from "./confirm";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -35,9 +35,6 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   // motorista, modelo e placa que ficaram da retirada anterior (não contam como "começou a preencher")
   const keptTruck = useRef({});
 
-  // alterações não salvas: a data automática sozinha não conta
-  const changed = Object.keys(EMPTY).some((k) => !["pickedAt", "dateEdited"].includes(k) && form[k] !== (keptTruck.current[k] ?? EMPTY[k]));
-  useUnsavedChanges(changed || form.dateEdited || Boolean(gtaFile) || saving, `a retirada do lote ${pad(row.lot.lot)}`);
 
   // data e hora automáticas (mesmo comportamento do desembarque)
   useEffect(() => {
