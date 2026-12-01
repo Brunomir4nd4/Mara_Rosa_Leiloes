@@ -23,8 +23,8 @@ export default async function CatalogPage({ searchParams }) {
     const [entries, publicLots] = current ? await Promise.all([listEntries(current.id), listPublicLots(current.id)]) : [[], []];
     // sem campos internos de refugo (motivo) no que vai para o navegador do cliente
     const strip = ({ refugo, reasons, mediaCount, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) });
-    // refugos: só a etiqueta Refugo (sem motivo, fotos, vídeo ou destino) e só os que ainda estão no recinto
-    const asRefugo = (l) => ({ ...strip(l), video: null, refugo: true });
+    // refugos: só a etiqueta Refugo (sem motivo, fotos, vídeo, destino ou fazenda) e só os que ainda estão no recinto
+    const asRefugo = (l) => ({ ...strip(l), farm: null, video: null, refugo: true });
     const normalLots = publicLots.filter((l) => l.kind !== "REFUGO");
     const normal = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
     // refugo sem lote de origem (registrado como refugo no desembarque): número do lote de refugo do quadro, sem letra
