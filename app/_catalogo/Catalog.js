@@ -14,11 +14,14 @@ const SEX_TABS = [
   { id: "FEMEA", label: "Fêmeas" },
 ];
 const MALE_CATEGORIES = ["BEZERROS", "GARROTES", "BOIS"];
+// refugo separado de um lote vem logo depois dele: 12, 12A, 12B… 12Z, 12AA
+const suffixOf = (l) => l.suffix ?? "";
+const byLot = (a, b) => a.lot - b.lot || suffixOf(a).length - suffixOf(b).length || suffixOf(a).localeCompare(suffixOf(b));
 const SORTS = {
-  lot: { label: "Nº do lote", fn: (a, b) => a.lot - b.lot },
-  qtyDesc: { label: "Mais cabeças", fn: (a, b) => b.quantity - a.quantity || a.lot - b.lot },
-  ageAsc: { label: "Mais novos", fn: (a, b) => a.ageMin - b.ageMin || a.lot - b.lot },
-  ageDesc: { label: "Mais velhos", fn: (a, b) => b.ageMax - a.ageMax || a.lot - b.lot },
+  lot: { label: "Nº do lote", fn: byLot },
+  qtyDesc: { label: "Mais cabeças", fn: (a, b) => b.quantity - a.quantity || byLot(a, b) },
+  ageAsc: { label: "Mais novos", fn: (a, b) => a.ageMin - b.ageMin || byLot(a, b) },
+  ageDesc: { label: "Mais velhos", fn: (a, b) => b.ageMax - a.ageMax || byLot(a, b) },
 };
 const NO_FILTERS = { category: [], quality: [], breed: [] };
 // filtro → campo (lista) do lote. Um lote pode juntar vários registros do desembarque.
@@ -27,11 +30,14 @@ const FIELD = { category: "categories", quality: "qualities", breed: "breeds" };
 const fmt = (n) => n.toLocaleString("pt-BR");
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 const lotNo = (n) => String(n).padStart(2, "0");
+// número exibido: "07" ou, no refugo separado de um lote, "07A"
+const lotCode = (l) => `${lotNo(l.lot)}${suffixOf(l)}`;
 
-function QualityBadges({ qualities }) {
-  if (!qualities?.length) return null;
+function QualityBadges({ qualities, refugo = false }) {
+  if (!qualities?.length && !refugo) return null;
   return (
     <span className="qs">
+      {refugo && <span className="q q-refugo inline">Refugo</span>}
       {qualities.map((q) => <span key={q} className={`q q-${q.toLowerCase()} inline`}>{label(q)}</span>)}
     </span>
   );
@@ -55,7 +61,7 @@ function LotCard({ lot, index, onOpen }) {
     <li className="card" style={{ "--i": Math.min(index, 12) }}>
       <button type="button" className="card-btn" onClick={() => onOpen(lot)} onMouseEnter={play} onMouseLeave={stop}
         onFocus={play} onBlur={stop}
-        aria-label={`Lote ${lot.lot}: ${title}${mixed ? ` (${lot.categories.map(label).join(", ")})` : ""}, ${lot.breeds.map(label).join(" e ")}, ${ageLabel(lot.ageMin, lot.ageMax)}${lot.qualities.length ? `, qualidade ${lot.qualities.map(label).join(" e ")}` : ""}. Ver detalhes`}>
+        aria-label={`Lote ${lot.lot}${suffixOf(lot)}${lot.refugo ? " (refugo)" : ""}: ${title}${mixed ? ` (${lot.categories.map(label).join(", ")})` : ""}, ${lot.breeds.map(label).join(" e ")}, ${ageLabel(lot.ageMin, lot.ageMax)}${lot.qualities.length ? `, qualidade ${lot.qualities.map(label).join(" e ")}` : ""}. Ver detalhes`}>
         <div className="media">
           {lot.video ? (
             <>
@@ -67,13 +73,13 @@ function LotCard({ lot, index, onOpen }) {
               <BrandLogo className="nv-logo" />
             </div>
           )}
-          <span className="lotno" aria-hidden="true"><small>Lote</small>{lotNo(lot.lot)}</span>
+          <span className="lotno" aria-hidden="true"><small>Lote</small>{lotCode(lot)}</span>
           {res && <span className="res">{res}</span>}
         </div>
         <div className="info">
           <div className="info-head">
             <h3>{title}</h3>
-            <QualityBadges qualities={lot.qualities} />
+            <QualityBadges qualities={lot.qualities} refugo={lot.refugo} />
           </div>
           {mixed && <p className="mix" aria-hidden="true">{lot.categories.map(label).join(" + ")}</p>}
           <ul className="specs" aria-hidden="true">
@@ -116,10 +122,10 @@ function Player({ lot, onClose }) {
             )}
           </div>
           <div className="player-info">
-            <p className="kicker">Lote {lotNo(lot.lot)}</p>
+            <p className="kicker">Lote {lotCode(lot)}</p>
             <h2 id="player-title">{lotTitle(lot)}</h2>
             <div className="tags">
-              <QualityBadges qualities={lot.qualities} />
+              <QualityBadges qualities={lot.qualities} refugo={lot.refugo} />
               {res && <span className="res inline">{res}</span>}
             </div>
             <dl>
@@ -209,11 +215,11 @@ export default function Catalog({ lots, auctions = [], current = null, viewer = 
   const clear = () => { setSex("ALL"); setFilters(NO_FILTERS); setSearch(""); };
 
   // Aplica todos os filtros, menos o grupo "skip" (para contar quantos lotes cada opção traria)
-  // Busca pelo nº do lote aceita com ou sem zero à esquerda ("3", "03" e "003" acham o lote 3)
+  // Busca pelo nº do lote aceita com ou sem zero à esquerda ("3", "03" e "003" acham o lote 3) e a letra do refugo ("12A")
   const term = search.replace(/^0+(?=\d)/, "");
   const matches = (l, skip) =>
     (sex === "ALL" || l.sexes.includes(sex)) &&
-    (!search || String(l.lot).includes(term) || lotNo(l.lot).includes(search)) &&
+    (!search || `${l.lot}${suffixOf(l)}`.includes(term) || lotCode(l).includes(search)) &&
     Object.keys(filters).every((k) => k === skip || !filters[k].length || filters[k].some((v) => l[FIELD[k]].includes(v)));
 
   const visible = useMemo(
@@ -305,8 +311,8 @@ export default function Catalog({ lots, auctions = [], current = null, viewer = 
           <div className="tools">
             <label className="search">
               <span className="sr">Buscar pelo número do lote</span>
-              <input inputMode="numeric" placeholder="Nº do lote" value={search} maxLength={4}
-                onChange={(e) => setSearch(e.target.value.replace(/\D/g, ""))} />
+              <input placeholder="Nº do lote" value={search} maxLength={6} autoCapitalize="characters" autoComplete="off"
+                onChange={(e) => setSearch(e.target.value.replace(/[^\dA-Za-z]/g, "").toUpperCase())} />
             </label>
             <Select id="cat-sort" ariaLabel={`Ordenar por: ${SORTS[sort].label}`} value={sort} onChange={setSort}
               options={Object.entries(SORTS).map(([id, s]) => ({ value: id, label: s.label }))} />
