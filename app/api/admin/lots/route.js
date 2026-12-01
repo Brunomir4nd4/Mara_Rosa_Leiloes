@@ -1,21 +1,21 @@
 import { linkLot, listLots, resolveAuction } from "../../../../lib/db";
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { STAFF } from "../../../../lib/roles";
-import { lotForRole } from "../../../../lib/visibility";
+import { DATA_TABS } from "../../../../lib/roles";
+import { lotForUser } from "../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
 const auctionParam = (request) => new URL(request.url).searchParams.get("auction") || null;
 
 export async function GET(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     // Curral: só o que a Retirada usa (sem valores, propostas e pedido do dono)
     // lotes do leilão escolhido na tela (?auction=id; sem: o leilão em andamento)
     const auction = await resolveAuction(auctionParam(request));
-    return json((await listLots(auction._id.toString())).map((l) => lotForRole(l, user.role)));
+    return json((await listLots(auction._id.toString())).map((l) => lotForUser(l, user)));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);
@@ -24,7 +24,7 @@ export async function GET(request) {
 
 // Vincula um lote do mapa a uma fazenda e a registros do desembarque dela
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["lots"]);
   if (denied) return denied;
 
   const b = await readJson(request);

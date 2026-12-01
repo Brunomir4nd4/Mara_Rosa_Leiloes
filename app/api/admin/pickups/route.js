@@ -2,10 +2,9 @@ import { addPickup, listPickups, resolveAuction } from "../../../../lib/db";
 
 import { arrivalError } from "../../../../lib/datetime";
 import { gtaError, normalizeGta, normalizeTransport, transportErrors } from "../../../../lib/transport";
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { lotForRole } from "../../../../lib/visibility";
-import { OFFICE } from "../../../../lib/roles";
+import { lotForUser } from "../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +13,7 @@ const auctionParam = (request) => new URL(request.url).searchParams.get("auction
 // Retiradas do gado arrematado (comprador busca no recinto). Só o escritório (TI e Administrativo):
 // o Curral não tem mais a aba Retirada.
 export async function GET(request) {
-  const { denied } = await requireUser(request, OFFICE);
+  const { denied } = await requireTab(request, ["pickup"]);
   if (denied) return denied;
   try {
     const auction = await resolveAuction(auctionParam(request));
@@ -26,7 +25,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["pickup"]);
   if (denied) return denied;
 
   const b = await readJson(request);
@@ -57,7 +56,7 @@ export async function POST(request) {
       message: `${user.name} registrou a retirada de ${quantity} cabeça(s) do lote ${r.pickup.lot}`,
       meta: { pickupId: r.pickup.id, lotId: r.pickup.lotId, lot: r.pickup.lot, quantity, buyer: r.pickup.buyer || null, gta: r.pickup.gta.number },
     });
-    return json({ ...r, lot: lotForRole(r.lot, user.role) }, 201);
+    return json({ ...r, lot: lotForUser(r.lot, user) }, 201);
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

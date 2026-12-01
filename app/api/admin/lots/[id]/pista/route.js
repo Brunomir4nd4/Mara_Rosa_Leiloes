@@ -1,14 +1,13 @@
 import { setLotPista } from "../../../../../../lib/db";
 import { normalizePista, validatePista } from "../../../../../../lib/pista";
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { OFFICE } from "../../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
 // Resultado do lote na pista: situação, valor, comprador, prazo, proposta e valor pretendido
 export async function PUT(request, { params }) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["pista"]);
   if (denied) return denied;
 
   const { id } = await params;

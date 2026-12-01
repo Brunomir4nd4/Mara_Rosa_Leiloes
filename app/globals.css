@@ -4218,3 +4218,31 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .dash .rfs .rfs-media .pf-item img,.dash .rfs .rfs-media .pf-item video{height:68px}
 .dash .rfs .rfs-media button.pf-add:not(#_){min-height:84px}
 .dash .rfs .up-status{margin:10px 0 0}
+/* Admin › Usuários: selo de quem tem abas personalizadas */
+.usr-pers{font:800 10px var(--font-display),sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px dashed rgba(var(--y-rgb),.7);color:var(--y-ink)}
+/* Admin › Abas por usuário: quadro usuários × abas (cada clique salva na hora) */
+.adm .adm-list-head.tm-top{margin-top:8px}
+.tm-hint{margin:0 0 12px;color:var(--mut);font-size:14px}
+.tm-wrap{overflow-x:auto;border:1px solid var(--ln1);border-radius:12px;background:var(--s2)}
+.tm{width:100%;min-width:760px;border-collapse:collapse;font-size:14px}
+.tm th,.tm td{padding:8px 6px;border-bottom:1px solid var(--ln1);text-align:center;vertical-align:middle}
+.tm tbody tr:last-child th,.tm tbody tr:last-child td{border-bottom:0}
+.dash .tm thead th:not(#_){padding:9px 6px;font-size:12px;text-align:center}
+.dash .tm thead th:first-child:not(#_){text-align:left;padding-left:14px}
+.dash .tm tbody th:not(#_){background:none;color:var(--w);text-transform:none;letter-spacing:0;font:400 14px var(--font-body),sans-serif;text-align:left;padding:8px 6px 8px 14px}
+.tm-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:160px}
+.tm-user strong{color:var(--w);font:700 15px var(--font-body),sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.tm-user .role-tag{font-size:10px;padding:1px 8px}
+.tm tr.inactive{opacity:.55}
+.tm tr.saving{opacity:.7}
+.adm button.tm-ck:not(#_),.tm-legend .tm-ck{display:inline-grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;border:1.5px solid var(--ln2);border-radius:8px;background:none;color:var(--y-ink);font:800 15px var(--font-body),sans-serif;font-style:normal;letter-spacing:0;cursor:pointer;transition:border-color .2s,background .2s}
+.adm button.tm-ck.on:not(#_),.tm-legend .tm-ck.on{background:rgba(var(--y-rgb),.16);border-color:rgba(var(--y-rgb),.6)}
+.adm button.tm-ck.diff:not(#_),.tm-legend .tm-ck.diff{box-shadow:0 0 0 2px var(--y)}
+.adm button.tm-ck:hover:not(:disabled):not(#_){border-color:var(--y-ink);background:rgba(var(--y-rgb),.1)}
+.adm button.tm-ck.lock:not(#_),.tm-legend .tm-ck.lock{cursor:not-allowed;opacity:.45;color:var(--mut)}
+.adm button.tm-ck:disabled:not(.lock):not(#_){cursor:default}
+.tm-def{width:72px}
+.dash .tm-def button.linkbtn:not(#_){width:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
+.tm-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;color:var(--mut);font-size:13px}
+.tm-legend span{display:inline-flex;align-items:center;gap:8px}
+.tm-legend .tm-ck{width:22px;height:22px;font-size:12px;cursor:default}

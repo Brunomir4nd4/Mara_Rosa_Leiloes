@@ -1,9 +1,9 @@
 import { changeTotalLots, getTotalLots } from "../../../../../lib/db";
 
 import { MAX_LOTS } from "../../../../../lib/catalog";
-import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../lib/api";
 import { logEvent } from "../../../../../lib/logs";
-import { STAFF } from "../../../../../lib/roles";
+import { DATA_TABS } from "../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ const auctionParam = (request) => new URL(request.url).searchParams.get("auction
 
 // Quantidade de lotes do leilão
 export async function GET(request) {
-  const denied = await requireAdmin(request);
+  const { denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     return json({ total: await getTotalLots(auctionParam(request)), max: MAX_LOTS });
@@ -23,7 +23,7 @@ export async function GET(request) {
 
 // { add: n } cria n lotes no final; { remove: n } remove n lotes disponíveis do final
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["lots"]);
   if (denied) return denied;
 
   const b = await readJson(request);

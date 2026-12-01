@@ -1,15 +1,14 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { moveLot } from "../../../../../../lib/db";
 import { logEvent } from "../../../../../../lib/logs";
-import { STAFF } from "../../../../../../lib/roles";
-import { lotForRole } from "../../../../../../lib/visibility";
+import { lotForUser } from "../../../../../../lib/visibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Muda o número do lote no quadro: { to: número }. Destino ocupado = os dois lotes trocam de número.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["lots"]);
   if (denied) return denied;
   const b = await readJson(request);
   const to = Number(b?.to);
@@ -25,7 +24,7 @@ export async function POST(request, { params }) {
         meta: { auctionId: a.auctionId, lotId: a.id, from: r.from ?? r.swapped?.from ?? null, to, swapped: Boolean(r.swapped) },
       });
     }
-    return json({ lots: r.moved.map((l) => lotForRole(l, user.role)), swapped: r.swapped });
+    return json({ lots: r.moved.map((l) => lotForUser(l, user)), swapped: r.swapped });
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

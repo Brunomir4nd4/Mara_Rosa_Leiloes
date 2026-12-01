@@ -1,4 +1,4 @@
-import { fail, json, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../lib/api";
 import { addMessage } from "../../../../../lib/chat";
 import { MEDIA_TYPES, removeMediaFile, saveUpload } from "../../../../../lib/files";
 import { allowMessage, resolveChat, sender } from "../../access";
@@ -15,7 +15,7 @@ const header = (request, name, max) => { try { return decodeURIComponent(request
 
 // Foto ou vídeo (corpo = arquivo). Legenda opcional no cabeçalho X-Caption.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const r = await resolveChat((await params).chatId, user);
   if (r.error) return fail(r.error, r.status);

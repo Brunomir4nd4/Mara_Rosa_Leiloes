@@ -1,4 +1,4 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { createGroup } from "../../../../lib/chat";
 import { logEvent } from "../../../../lib/logs";
 import { canManageGroups, sender } from "../access";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Novo grupo (só TI e Administrativo): { name, members: [ids] }
 export async function POST(request) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   if (!canManageGroups(user)) return fail("Só TI e Administrativo podem criar grupos.", 403);
   const b = await readJson(request);

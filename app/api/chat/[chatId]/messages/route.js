@@ -1,4 +1,4 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../lib/api";
 import { addMessage, clearTyping, listMessages } from "../../../../../lib/chat";
 import { allowMessage, resolveChat, sender } from "../../access";
 
@@ -9,7 +9,7 @@ const isDate = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v));
 
 // Mensagens da conversa: as últimas, as mais novas que ?after= ou as anteriores a ?before=
 export async function GET(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const r = await resolveChat((await params).chatId, user);
   if (r.error) return fail(r.error, r.status);
@@ -26,7 +26,7 @@ export async function GET(request, { params }) {
 
 // Mensagem de texto
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const r = await resolveChat((await params).chatId, user);
   if (r.error) return fail(r.error, r.status);

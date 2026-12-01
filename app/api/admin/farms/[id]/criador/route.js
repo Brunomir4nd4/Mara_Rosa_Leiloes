@@ -1,14 +1,13 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { setFarmCriador } from "../../../../../../lib/db";
 import { logEvent } from "../../../../../../lib/logs";
-import { STAFF } from "../../../../../../lib/roles";
 
 export const runtime = "nodejs";
 
 // Troca o Criador dono da fazenda ({ criadorId }). Toda fazenda tem um Criador: não dá para remover. Só a equipe.
 // Os refugos da fazenda nos leilões em andamento passam para ele; finalizados não mudam.
 export async function PUT(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["farm"]);
   if (denied) return denied;
   const { id } = await params;
   const b = await readJson(request);

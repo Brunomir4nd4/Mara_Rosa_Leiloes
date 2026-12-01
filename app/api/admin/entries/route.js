@@ -1,8 +1,8 @@
 import { addEntry, listEntries, resolveAuction } from "../../../../lib/db";
 import { BREEDS, ENTRY_KINDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES } from "../../../../lib/catalog";
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { STAFF } from "../../../../lib/roles";
+import { DATA_TABS } from "../../../../lib/roles";
 import { entryForRole } from "../../../../lib/refugo-destino";
 import { arrivalError } from "../../../../lib/datetime";
 import { gtaError, normalizeGta, normalizeTransport, transportErrors } from "../../../../lib/transport";
@@ -13,7 +13,7 @@ const auctionParam = (request) => new URL(request.url).searchParams.get("auction
 
 // Registros do desembarque (gado que chegou de cada fazenda)
 export async function GET(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     const auction = await resolveAuction(auctionParam(request));
@@ -32,7 +32,7 @@ const intIn = (v, max) => {
 };
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle"]);
   if (denied) return denied;
 
   const b = await readJson(request);

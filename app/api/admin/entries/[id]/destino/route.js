@@ -1,6 +1,6 @@
 import { getEntry, setRefugoDestino } from "../../../../../../lib/db";
 import { DESTINO_INFO, SALE_ROLES, entryForRole, normalizeDestino, validateDestino } from "../../../../../../lib/refugo-destino";
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { STAFF } from "../../../../../../lib/roles";
 
@@ -22,7 +22,7 @@ async function load(id, user) {
 
 // Registra (ou troca) o destino: { status, at, notes, driver, truckModel, plate, gta, value, buyer }
 export async function PUT(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["refugos"], STAFF);
   if (denied) return denied;
   const { id } = await params;
   const b = await readJson(request);
@@ -53,7 +53,7 @@ export async function PUT(request, { params }) {
 
 // Volta para "no recinto" (registro feito por engano)
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["refugos"], STAFF);
   if (denied) return denied;
   const { id } = await params;
   try {

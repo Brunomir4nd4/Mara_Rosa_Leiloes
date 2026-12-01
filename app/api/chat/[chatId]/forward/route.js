@@ -1,4 +1,4 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../lib/api";
 import { canAccess, forwardMessage, getForwardable } from "../../../../../lib/chat";
 import { allowMessage, resolveChat, sender } from "../../access";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // Encaminhar uma mensagem para outras conversas: { messageId, to: [chatIds] } (até 5 destinos).
 // O [chatId] da URL é a conversa de origem.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const src = await resolveChat((await params).chatId, user);
   if (src.error) return fail(src.error, src.status);

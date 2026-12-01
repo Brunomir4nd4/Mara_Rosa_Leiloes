@@ -1,7 +1,7 @@
-import { fail, json, readJson, requireUser, serverError, text } from "../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError, text } from "../../../../../lib/api";
 import { destroyUserSessions } from "../../../../../lib/auth";
 import { logEvent } from "../../../../../lib/logs";
-import { OFFICE, canManageRole } from "../../../../../lib/roles";
+import { ALL_TABS, OFFICE, ROLE_INFO, allowedTabs, canManageRole, canManageTabs } from "../../../../../lib/roles";
 import { SESSION_COOKIE } from "../../../../../lib/session";
 import { countActiveTI, getUser, restoreUser, updateUser } from "../../../../../lib/users";
 import { farmsOfCriador } from "../../../../../lib/db";
@@ -21,9 +21,10 @@ async function logUserChanges(request, actor, before, changes) {
   const changed = {};
   if (changes.name !== undefined && changes.name !== before.name) changed.name = true;
   if (changes.role !== undefined && changes.role !== before.role) changed.role = { from: before.role, to: changes.role };
+  if (changes.tabs !== undefined && JSON.stringify(changes.tabs) !== JSON.stringify(before.tabs ?? null)) changed.tabs = { from: before.tabs ?? null, to: changes.tabs };
   const fields = Object.keys(changed);
   if (fields.length) {
-    await logEvent({ type: "user.update", request, user: actor, message: `${actor.name} alterou ${fields.join(", ")} de ${before.name}`, meta: { ...target, fields, ...(changed.role && { role: changed.role }) } });
+    await logEvent({ type: "user.update", request, user: actor, message: `${actor.name} alterou ${fields.join(", ")} de ${before.name}`, meta: { ...target, fields, ...(changed.role && { role: changed.role }), ...(changed.tabs && { tabs: changed.tabs }) } });
   }
   if (changes.active !== undefined && changes.active !== before.active) {
     const type = changes.active ? "user.activate" : "user.deactivate";
@@ -37,7 +38,7 @@ async function logUserChanges(request, actor, before, changes) {
 
 // Altera nome, função, situação (ativo/inativo) ou senha de um usuário
 export async function PATCH(request, { params }) {
-  const { user: actor, denied } = await requireUser(request, OFFICE);
+  const { user: actor, denied } = await requireTab(request, ["admin"], OFFICE);
   if (denied) return denied;
   const { id } = await params;
   if (String(id).startsWith("env:")) return fail("Contas do sistema são definidas no servidor (.env) e não podem ser alteradas aqui.", 400);
@@ -54,6 +55,11 @@ export async function PATCH(request, { params }) {
     changes.role = text(b.role);
     const err = roleError(changes.role);
     if (err) return json({ error: err, fields: { role: err } }, 400);
+  }
+  // abas: lista personalizada ou null (padrão da função). Conferidas depois de saber a função final.
+  if (b.tabs !== undefined) {
+    if (b.tabs !== null && (!Array.isArray(b.tabs) || b.tabs.some((t) => !ALL_TABS.includes(t)))) return fail("Abas inválidas.", 400);
+    changes.tabs = b.tabs === null ? null : ALL_TABS.filter((t) => b.tabs.includes(t));
   }
   if (b.active !== undefined) {
     if (typeof b.active !== "boolean") return fail("Situação inválida.", 400);
@@ -77,6 +83,18 @@ export async function PATCH(request, { params }) {
     // Administrativo não mexe em TI nem promove alguém a TI
     if (!canManageRole(actor.role, target.role) || (changes.role && !canManageRole(actor.role, changes.role))) {
       return fail("Só a TI pode alterar usuários de TI.", 403);
+    }
+    if (changes.tabs !== undefined) {
+      const role = changes.role ?? target.role;
+      // TI e Administrativo veem sempre todas as abas: ninguém muda as abas deles
+      if (!canManageTabs(actor.role, target.role) || !canManageTabs(actor.role, role)) return fail("TI e Administrativo veem sempre todas as abas.", 400);
+      if (changes.tabs) {
+        if (!changes.tabs.length) return json({ error: "Deixe pelo menos uma aba.", fields: { tabs: "Deixe pelo menos uma aba." } }, 400);
+        const ok = allowedTabs(role);
+        if (changes.tabs.some((t) => !ok.includes(t))) return fail("Aba não permitida para esta função.", 400);
+        // igual ao padrão da função: guarda como padrão (acompanha a função se ela mudar)
+        if (changes.tabs.join() === ROLE_INFO[role].tabs.join()) changes.tabs = null;
+      }
     }
     if (self && changes.active === false) return fail("Você não pode desativar o próprio usuário.", 400);
     if (self && changes.role && changes.role !== target.role) return fail("Você não pode mudar a própria função.", 400);

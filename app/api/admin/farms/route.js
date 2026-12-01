@@ -1,14 +1,14 @@
 import { addFarm, listFarms } from "../../../../lib/db";
 import { farmInput } from "./shared";
-import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { STAFF } from "../../../../lib/roles";
+import { DATA_TABS } from "../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
 
 export async function GET(request) {
-  const denied = await requireAdmin(request);
+  const { denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     return json(await listFarms());
@@ -18,7 +18,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["farm"]);
   if (denied) return denied;
 
   const b = await readJson(request);

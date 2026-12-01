@@ -23,6 +23,7 @@ import { UnsavedContext, useUnsavedGuard } from "./unsaved";
 import { ConfirmContext, useConfirmHost } from "./confirm";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl } from "../../lib/pista";
+import { DATA_TABS } from "../../lib/roles";
 
 const SECTIONS = [
   { id: "farm", label: "Fazenda", title: "Cadastro da fazenda", sub: "Dados do titular e da propriedade." },
@@ -37,6 +38,8 @@ const SECTIONS = [
 ];
 
 const pad = (n) => String(n).padStart(2, "0");
+// o usuário tem alguma aba que usa os dados do leilão (fazendas, leilões, desembarque e lotes)?
+const usesData = (u) => Boolean(u?.tabs.some((t) => DATA_TABS.includes(t)));
 
 // Ícones das abas (aparecem no menu lateral e na barra inferior do celular)
 const NAV_ICONS = {
@@ -62,7 +65,7 @@ export default function PainelPage() {
   const [capacity, setCapacity] = useState({ total: 40, max: 500 });
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [me, setMe] = useState(null); // usuário logado e abas que a função dele vê
+  const [me, setMe] = useState(null); // usuário logado e abas que ele vê (padrão da função ou escolhidas pelo administrador)
   const [refugos, setRefugos] = useState([]);
   const [criadores, setCriadores] = useState(null); // null = ainda não carregou
   const [criadoresErro, setCriadoresErro] = useState(false);
@@ -89,7 +92,25 @@ export default function PainelPage() {
     if (id === active) return;
     if (!(await confirmLeave())) return;
     setActive(id);
+    refreshTabs();
   }
+  // Abas mudadas pelo administrador valem na hora: confere ao trocar de aba e ao voltar para a janela.
+  // Aba tirada some do menu (e a aberta volta para a primeira); aba nova aparece.
+  async function refreshTabs() {
+    const u = await api("/api/auth/me").catch(() => null);
+    if (!u || !me || u.tabs.join() === me.tabs.join()) return;
+    setMe((m) => ({ ...m, tabs: u.tabs }));
+    if (!usesData(me) && usesData(u)) loadData(u).catch(() => {});
+    push({ type: "info", title: "Suas abas mudaram", message: "O administrador mudou as abas que você pode ver." });
+  }
+  useEffect(() => {
+    if (!me) return;
+    const onFocus = () => document.visibilityState === "visible" && refreshTabs();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
 
   // Efeitos: luz que segue o mouse nos cartões e ondulação ao clicar nos botões
   useEffect(() => {
@@ -128,7 +149,7 @@ export default function PainelPage() {
     if (SECTIONS.some((s) => s.id === saved)) setActive(saved);
     setRestored(true);
   }, []);
-  // aba salva que a função não vê (ex.: Curral com ?aba=pista) volta para Fazenda
+  // aba salva que o usuário não vê (ex.: Curral com ?aba=pista) volta para a primeira aba dele
   useEffect(() => {
     if (me && !me.tabs.includes(active)) setActive(me.tabs[0]);
   }, [me, active]);
@@ -152,24 +173,28 @@ export default function PainelPage() {
     return data;
   }
 
+  // Carrega o que as abas do usuário usam: dados do leilão (Fazenda, Desembarque, Lotes, Pista, Retirada, Admin)
+  // e/ou os refugos. Ex.: o Criador (só Refugos e Chat) carrega só os refugos dele.
+  async function loadData(u) {
+    if (!usesData(u)) {
+      if (u.tabs.includes("refugos")) setRefugos(await api("/api/refugos"));
+      return;
+    }
+    loadCriadores();
+    const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
+    setFarms(f); setAuctions(au.auctions);
+    // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
+    let saved = null;
+    try { saved = localStorage.getItem("painel:leilao"); } catch {}
+    const pick = au.auctions.some((a) => a.id === saved) ? saved : au.defaultId;
+    if (pick) await loadAuction(pick, u);
+    setAuctionId(pick);
+  }
   useEffect(() => {
     (async () => {
       const u = await api("/api/auth/me");
       setMe(u);
-      if (u.role === "CRIADOR") {
-        // o Criador só carrega os refugos dele
-        setRefugos(await api("/api/refugos"));
-        return;
-      }
-      loadCriadores();
-      const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
-      setFarms(f); setAuctions(au.auctions);
-      // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
-      let saved = null;
-      try { saved = localStorage.getItem("painel:leilao"); } catch {}
-      const pick = au.auctions.some((a) => a.id === saved) ? saved : au.defaultId;
-      if (pick) await loadAuction(pick, u);
-      setAuctionId(pick);
+      await loadData(u);
     })()
       .catch((e) => setLoadError(e.message))
       .finally(() => setLoading(false));
@@ -413,10 +438,10 @@ export default function PainelPage() {
 
   // aba Refugos: recarrega ao abrir (anexos e vínculos podem ter mudado em outra aba)
   useEffect(() => {
-    if ((active === "farm" || active === "cattle") && me && me.role !== "CRIADOR") { loadCriadores(); return; }
+    if ((active === "farm" || active === "cattle") && usesData(me)) { loadCriadores(); return; }
     if (active !== "refugos" || !me) return;
     api("/api/refugos").then(setRefugos).catch(() => {});
-    if (me.role !== "CRIADOR") loadCriadores();
+    if (usesData(me)) loadCriadores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, me]);
 

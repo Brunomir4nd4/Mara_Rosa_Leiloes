@@ -1,8 +1,7 @@
 import { addEntryMedia, checkEntryOpen, getEntry } from "../../../../../../lib/db";
 import { MAX_PHOTO, MAX_VIDEO, MEDIA_TYPES, removeMediaFile, saveUpload } from "../../../../../../lib/files";
-import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { STAFF } from "../../../../../../lib/roles";
 import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
@@ -12,7 +11,7 @@ const MAX_PER_ENTRY = 20;
 
 // Anexa uma foto ou vídeo a um registro do desembarque (corpo = arquivo bruto, Content-Type do arquivo)
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle", "lots"]);
   if (denied) return denied;
 
   const { id } = await params;

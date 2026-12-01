@@ -1,9 +1,8 @@
 import { checkLotOpen, getLot, setLotVideo } from "../../../../../../lib/db";
 import { checkBlob, removeLotVideo } from "../../../../../../lib/blob";
 import { saveUpload } from "../../../../../../lib/files";
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { OFFICE } from "../../../../../../lib/roles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +22,7 @@ const dim = (v) => {
 // - corpo = arquivo bruto (Content-Type: video/*): gravado no GridFS. Só sem Blob configurado
 //   (localhost): na Vercel cada requisição aceita ~4,5 MB.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["admin"]);
   if (denied) return denied;
 
   const { id } = await params;
@@ -70,7 +69,7 @@ export async function POST(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["admin"]);
   if (denied) return denied;
 
   const { id } = await params;

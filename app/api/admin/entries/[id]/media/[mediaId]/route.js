@@ -1,8 +1,7 @@
 import { removeEntryMedia } from "../../../../../../../lib/db";
 import { removeMediaFile } from "../../../../../../../lib/files";
-import { fail, json, requireUser, serverError } from "../../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../../lib/api";
 import { logEvent } from "../../../../../../../lib/logs";
-import { STAFF } from "../../../../../../../lib/roles";
 import { entryForRole } from "../../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Remove um anexo (foto ou vídeo) do registro do desembarque
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle", "lots"]);
   if (denied) return denied;
 
   const { id, mediaId } = await params;

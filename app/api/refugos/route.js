@@ -1,6 +1,5 @@
-import { json, requireUser, serverError } from "../../../lib/api";
+import { json, requireTab, serverError } from "../../../lib/api";
 import { listRefugos } from "../../../lib/db";
-import { EVERYONE } from "../../../lib/roles";
 import { SALE_ROLES } from "../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
@@ -8,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // Refugos: a equipe vê todos; o Criador vê só os vinculados a ele (informação sigilosa).
 export async function GET(request) {
-  const { user, denied } = await requireUser(request, EVERYONE);
+  const { user, denied } = await requireTab(request, ["refugos"]);
   if (denied) return denied;
   try {
     const list = await listRefugos(user.role === "CRIADOR" ? user.id : null);
