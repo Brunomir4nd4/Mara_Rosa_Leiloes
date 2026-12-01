@@ -4,9 +4,16 @@ import { logEvent } from "../../../../../lib/logs";
 import { OFFICE, canManageRole } from "../../../../../lib/roles";
 import { SESSION_COOKIE } from "../../../../../lib/session";
 import { countActiveTI, getUser, restoreUser, updateUser } from "../../../../../lib/users";
+import { farmsOfCriador } from "../../../../../lib/db";
 import { nameError, passwordError, roleError } from "../validate";
 
 export const runtime = "nodejs";
+
+// Toda fazenda tem um Criador: quem é Criador de alguma fazenda não pode ser desativado nem mudar de função
+function criadorComFazendas(name, farms, deactivating) {
+  const list = farms.length > 3 ? `${farms.slice(0, 3).join(", ")} e mais ${farms.length - 3}` : farms.join(", ");
+  return `${name} é o Criador de ${farms.length === 1 ? "1 fazenda" : `${farms.length} fazendas`} (${list}). Troque o Criador ${farms.length === 1 ? "dela" : "delas"} na aba Fazenda antes de ${deactivating ? "desativar" : "mudar a função"}.`;
+}
 
 // Log da alteração: só nomes de campos (função e situação com de→para); senha vira um registro à parte, sem valor
 async function logUserChanges(request, actor, before, changes) {
@@ -78,12 +85,26 @@ export async function PATCH(request, { params }) {
     const losesTI = target.role === "TI" && target.active && (changes.active === false || (changes.role && changes.role !== "TI"));
     if (losesTI && (await countActiveTI(id)) < 1) return fail("É preciso manter pelo menos um usuário de TI ativo.", 409);
 
+    const leavesCriador = target.role === "CRIADOR" && ((target.active && changes.active === false) || (changes.role && changes.role !== "CRIADOR"));
+    if (leavesCriador) {
+      const farms = await farmsOfCriador(id);
+      if (farms.length) return fail(criadorComFazendas(target.name, farms, changes.active === false), 409);
+    }
+
     const { user, before } = await updateUser(id, changes);
     // duas pessoas tirando o TI uma da outra ao mesmo tempo: confere de novo e desfaz se ficou sem TI
     // (desfaz a alteração inteira — nome, senha etc. —, não só função e situação)
     if (losesTI && (await countActiveTI()) < 1) {
       await restoreUser(before);
       return fail("É preciso manter pelo menos um usuário de TI ativo.", 409);
+    }
+    // vinculado a uma fazenda no mesmo instante: confere de novo e desfaz (o cadastro da fazenda trava o usuário na transação)
+    if (leavesCriador) {
+      const farms = await farmsOfCriador(id);
+      if (farms.length) {
+        await restoreUser(before);
+        return fail(criadorComFazendas(target.name, farms, changes.active === false), 409);
+      }
     }
     // desativado ou senha trocada por outra pessoa: derruba todas as sessões abertas dele.
     // Trocou a própria senha: derruba as outras sessões e mantém só esta.
