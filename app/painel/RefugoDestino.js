@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { DESTINOS, DESTINO_INFO, SALE_ROLES, destinoOf, validateDestino } from "../../lib/refugo-destino";
 import { formatDateTime, toLocalInput } from "../../lib/datetime";
-import { maskPlate } from "../../lib/transport";
+
 import { brl } from "../../lib/pista";
 import DateTimePicker from "../_ui/DateTimePicker";
 import Icon from "../_ui/Icon";
 import { GtaNumberField } from "./GtaAttach";
 import { useConfirm } from "./confirm";
-import { TruckSuggestions, findTruck, useKnownTrucks } from "./trucks";
+import { TruckSuggestions, useKnownTrucks, withPlate } from "./trucks";
 
 const pct = (d) => (d ? formatDateTime(d) : "—");
 
@@ -84,10 +84,12 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
   const trucks = useKnownTrucks();
   // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
+  const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const plate = maskPlate(v);
-    const t = findTruck(trucks, plate);
-    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
+    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    setForm(next);
   };
   const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" }, new Date(), entry.arrivedAt ?? entry.createdAt);
   const show = (k) => submitted && errors[k];
@@ -159,7 +161,7 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
                   <strong>Caminhão da volta</strong>
                   {entry.plate && !form.plate && (
                     <div className="tb-actions">
-                      <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" }))}>
+                      <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: entry.driver ?? "", truckModel: entry.truckModel ?? "" }; setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" })); }}>
                         Mesmo da chegada ({entry.plate})
                       </button>
                     </div>

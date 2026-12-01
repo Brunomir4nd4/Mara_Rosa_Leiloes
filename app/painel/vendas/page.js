@@ -183,7 +183,7 @@ export default async function VendasPage({ searchParams }) {
                 <thead><tr><th>Comprador</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byBuyer.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.auctionsInReport > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
                   <FillerRows n={pairRows - r.byBuyer.length} />
                 </tbody>
@@ -198,7 +198,7 @@ export default async function VendasPage({ searchParams }) {
                 <thead><tr><th>Fazenda</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byFarm.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.auctionsInReport > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
                   <FillerRows n={pairRows - r.byFarm.length} />
                 </tbody>

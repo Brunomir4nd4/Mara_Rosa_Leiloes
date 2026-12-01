@@ -8,7 +8,7 @@ import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach"
 import DateTimePicker from "../_ui/DateTimePicker";
 import NumberStepper from "../_ui/NumberStepper";
 import Icon from "../_ui/Icon";
-import { TruckSuggestions, findTruck, forgetTrucks, useKnownTrucks } from "./trucks";
+import { TruckSuggestions, forgetTrucks, useKnownTrucks, withPlate } from "./trucks";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 import { useConfirm } from "./confirm";
 
@@ -62,10 +62,12 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
   const trucks = useKnownTrucks();
   // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
+  const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const plate = maskPlate(v);
-    const t = findTruck(trucks, plate);
-    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
+    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    setForm(next);
   };
   const fieldClass = (k, extra = "") => `fld${show(k) ? " has-err" : ""}${extra}`;
 
@@ -83,6 +85,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
       // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      autoTruck.current = { driver: form.driver, truckModel: form.truckModel };
       forgetTrucks();
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setGtaFile(null);
@@ -136,7 +139,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
           <strong>Caminhão do comprador</strong>
           <div className="tb-actions">
             {lastTruck && !form.driver && !form.plate && (
-              <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, ...lastTruck }))}>Usar o último ({lastTruck.plate})</button>
+              <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: lastTruck.driver, truckModel: lastTruck.truckModel }; setForm((f) => ({ ...f, ...lastTruck })); }}>Usar o último ({lastTruck.plate})</button>
             )}
           </div>
         </div>

@@ -10,7 +10,7 @@ import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
-import { TruckSuggestions, findTruck, forgetTrucks, useKnownTrucks } from "./trucks";
+import { TruckSuggestions, forgetTrucks, useKnownTrucks, withPlate } from "./trucks";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useUnsavedChanges } from "./unsaved";
 
@@ -111,10 +111,12 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   };
   const trucks = useKnownTrucks();
   // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
+  const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const plate = maskPlate(v);
-    const t = findTruck(trucks, plate);
-    setForm((f) => (t ? { ...f, plate, driver: f.driver || t.driver, truckModel: f.truckModel || t.truckModel } : { ...f, plate }));
+    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
+    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    setForm(next);
   };
 
   // Refugo: o Criador vem do cadastro da fazenda (amarração Fazenda → Desembarque)
@@ -147,6 +149,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
       const pending = refugo ? files : [];
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      autoTruck.current = { driver: form.driver, truckModel: form.truckModel }; // o caminhão mantido pode ser trocado por outra placa
       forgetTrucks(); // a próxima abertura já sugere este caminhão
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
@@ -313,12 +316,12 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
               <span className="tb-sub">Fica registrado só no desembarque, para consulta futura</span>
               <div className="tb-actions">
                 {lastTruck && !form.driver && !form.plate && (
-                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, ...lastTruck }))}>
+                  <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: lastTruck.driver, truckModel: lastTruck.truckModel }; setForm((f) => ({ ...f, ...lastTruck })); }}>
                     Usar o último ({lastTruck.plate})
                   </button>
                 )}
                 {(form.driver || form.truckModel || form.plate || form.gta) && (
-                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
+                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; autoTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
                 )}
               </div>
             </div>

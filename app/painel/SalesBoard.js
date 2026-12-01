@@ -54,7 +54,7 @@ export default function SalesBoard({ api }) {
   const showAll = f.status === "TODOS";
   const maxBuyer = useMemo(() => Math.max(1, ...(data?.byBuyer ?? []).map((b) => b.total)), [data]);
   // mais de um dia no filtro: os lotes aparecem com o dia (cada leilão tem os seus lotes 1..N)
-  const multiDay = (data?.byDay?.length ?? 0) > 1;
+  const multiDay = (data?.auctionsInReport ?? data?.byDay?.length ?? 0) > 1;
 
   return (
     <div className="sl">

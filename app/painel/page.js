@@ -21,6 +21,7 @@ import { OPEN_CHAT_EVENT, notifyNew } from "./chatNotify";
 import { Toasts, useToasts } from "./Toasts";
 import { UnsavedContext, useUnsavedGuard } from "./unsaved";
 import { ConfirmContext, useConfirmHost } from "./confirm";
+import { forgetTrucks } from "./trucks";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl } from "../../lib/pista";
 
@@ -193,7 +194,8 @@ export default function PainelPage() {
       setAuctionLoading(false);
     }
   }
-  const reloadAuctions = () => api("/api/admin/auctions").then((au) => setAuctions(au.auctions)).catch(() => {});
+  // devolve a lista nova (o "Novo leilão" confere os em andamento e os refugos sem destino na hora de confirmar)
+  const reloadAuctions = () => api("/api/admin/auctions").then((au) => { setAuctions(au.auctions); return au.auctions; }).catch(() => null);
   async function saveAuction(id, data) {
     const a = id
       ? await api(`/api/admin/auctions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
@@ -349,6 +351,7 @@ export default function PainelPage() {
   async function logout() {
     if (!(await confirmLeave())) return;
     await fetch("/api/auth/logout", { method: "POST" });
+    forgetTrucks(); // a próxima pessoa nesta aba não herda as sugestões de caminhão (o Curral não vê as da Retirada)
     router.replace("/login");
     router.refresh();
   }
@@ -475,7 +478,7 @@ export default function PainelPage() {
         <h1><span className="h1-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={NAV_ICONS[section.id]} /></svg></span><span className="h1-t">{section.title}</span></h1>
         <p className="dsub">{section.sub}</p>
         {!loading && me && ["cattle", "lots", "pista", "pickup"].includes(active) && (
-          <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction}
+          <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction} onRefresh={reloadAuctions}
             canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active} />
         )}
         {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} />}

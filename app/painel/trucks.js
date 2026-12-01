@@ -12,17 +12,32 @@ export function useKnownTrucks() {
   const [trucks, setTrucks] = useState([]);
   useEffect(() => {
     let alive = true;
-    cache ??= fetch("/api/admin/trucks").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    // falha (rede, sessão) não fica guardada: a próxima tela que abrir tenta de novo
+    cache ??= fetch("/api/admin/trucks")
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .catch(() => { cache = null; return []; });
     cache.then((l) => alive && setTrucks(Array.isArray(l) ? l : []));
     return () => { alive = false; };
   }, []);
   return trucks;
 }
 
-// Placa digitada que já existe: devolve o caminhão (para completar motorista e modelo vazios)
+// Placa digitada que já existe: devolve o caminhão
 export function findTruck(trucks, plate) {
   const p = maskPlate(plate);
   return p.length >= 7 ? trucks.find((t) => t.plate === p) ?? null : null;
+}
+
+// Placa digitada: com uma placa já usada, motorista e modelo passam a ser os dela — a não ser que a pessoa
+// tenha digitado outros. auto = o que veio preenchido sozinho (caminhão mantido do registro anterior,
+// "Usar o último", "Mesmo da chegada" ou outra placa conhecida): isso pode ser trocado; o digitado, não.
+// Devolve { form, truck } (truck = caminhão conhecido usado, ou null).
+export function withPlate(f, value, trucks, auto = {}) {
+  const plate = maskPlate(value);
+  const t = findTruck(trucks, plate);
+  if (!t) return { form: { ...f, plate }, truck: null };
+  const pick = (k) => (!f[k] || f[k] === auto[k] ? t[k] || f[k] : f[k]);
+  return { form: { ...f, plate, driver: pick("driver"), truckModel: pick("truckModel") }, truck: t };
 }
 
 // As listas de sugestão (<datalist>) que os campos usam com list={`${id}-plates`} etc.

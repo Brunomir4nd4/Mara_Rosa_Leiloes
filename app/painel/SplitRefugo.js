@@ -41,6 +41,9 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
   const [files, setFiles] = useState([]); // fotos e vídeos: enviados para o refugo logo depois de separar
   // quem vai para o refugo: por padrão igual ao registro; numa vaca parida pode ser só a cria (bezerro/bezerra)
   const parida = entry.sexType === "FEMEA / PARIDA";
+  // crias que ainda podem sair: uma por vaca, descontando as que já foram separadas antes
+  const calvesDone = Number(entry.calvesSeparated) || 0;
+  const calvesLeft = Math.max(0, total - calvesDone);
   const [calfOnly, setCalfOnly] = useState(false);
   const [sexType, setSexType] = useState(entry.sexType);
   const [age, setAge] = useState(String(entry.ageMonths ?? ""));
@@ -57,9 +60,12 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
   const n = Number(quantity);
   const ageN = Number(age);
   const sexOptions = calfOnly ? ["MACHO", "FEMEA / SOLTEIRA"] : SEX_TYPES;
+  const max = calfOnly ? calvesLeft : total;
   const errors = {
-    quantity: !quantity || !Number.isInteger(n) || n < 1 || n > total
-      ? (calfOnly ? `Informe de 1 a ${total} crias (uma por vaca).` : total === 1 ? "Este registro tem 1 cabeça." : `Informe de 1 a ${total} cabeças.`) : "",
+    quantity: !quantity || !Number.isInteger(n) || n < 1 || n > max
+      ? (calfOnly
+        ? (calvesDone ? `Já ${calvesDone === 1 ? "saiu 1 cria" : `saíram ${calvesDone} crias`} deste registro: dá para separar de 1 a ${calvesLeft}.` : `Informe de 1 a ${total} crias (uma por vaca).`)
+        : total === 1 ? "Este registro tem 1 cabeça." : `Informe de 1 a ${total} cabeças.`) : "",
     sexType: sexOptions.includes(sexType) ? "" : calfOnly ? "Escolha se a cria é bezerro (macho) ou bezerra (fêmea)." : "Escolha o sexo / tipo.",
     age: !age || !Number.isInteger(ageN) || ageN < 1 || ageN > LIMITS.ageMonths ? "Informe a idade em meses."
       : calfOnly && ageN > AGE_LIMITS.calf ? `Cria vai até ${AGE_LIMITS.calf} meses (bezerro/bezerra).` : "",
@@ -125,9 +131,12 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
               <input type="radio" name="rfs-who" checked={!calfOnly} onChange={() => chooseCalf(false)} />
               <strong>A vaca parida</strong><span>com a cria; saem do registro e do lote</span>
             </label>
-            <label className={calfOnly ? "on" : ""}>
-              <input type="radio" name="rfs-who" checked={calfOnly} onChange={() => chooseCalf(true)} />
-              <strong>Só a cria</strong><span>bezerro ou bezerra ao pé; a vaca continua no lote</span>
+            <label className={`${calfOnly ? "on" : ""}${calvesLeft ? "" : " off"}`}>
+              <input type="radio" name="rfs-who" checked={calfOnly} disabled={!calvesLeft} onChange={() => chooseCalf(true)} />
+              <strong>Só a cria</strong>
+              <span>{calvesLeft
+                ? `bezerro ou bezerra ao pé; a vaca continua no lote${calvesDone ? ` (${calvesDone} já ${calvesDone === 1 ? "separada" : "separadas"})` : ""}`
+                : `as ${total} crias deste registro já foram separadas`}</span>
             </label>
           </fieldset>
         )}
@@ -152,12 +161,12 @@ function SplitDialog({ entry, lot, api, onClose, onDone }) {
         <div className={`fld${show("quantity") ? " has-err" : ""}`}>
           <label htmlFor="rfs-q">{calfOnly ? "Quantas crias vão para o refugo?" : "Quantas cabeças vão para o refugo?"}</label>
           <div className="cap-row">
-            <NumberStepper id="rfs-q" value={quantity} min={1} max={total} unit={calfOnly ? (total === 1 ? "cria" : "crias") : total === 1 ? "cabeça" : "cabeças"}
+            <NumberStepper id="rfs-q" value={quantity} min={1} max={Math.max(1, max)} unit={calfOnly ? (max === 1 ? "cria" : "crias") : total === 1 ? "cabeça" : "cabeças"}
               invalid={Boolean(show("quantity"))} describedBy="rfs-q-err" onChange={(v) => { setQuantity(v); setServerError(""); }} />
-            {total > 1 && (
+            {max > 1 && (
               <div className="cap-chips">
                 <button type="button" className={n === 1 ? "on" : ""} onClick={() => setQuantity("1")}>1</button>
-                <button type="button" className={n === total ? "on" : ""} onClick={() => setQuantity(String(total))}>Todas ({total})</button>
+                <button type="button" className={n === max ? "on" : ""} onClick={() => setQuantity(String(max))}>Todas ({max})</button>
               </div>
             )}
           </div>

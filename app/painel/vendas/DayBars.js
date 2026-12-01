@@ -11,9 +11,10 @@ const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
 function brlShort(cents) {
   const v = (cents ?? 0) / 100;
   const n = (x, d) => x.toLocaleString("pt-BR", { maximumFractionDigits: d });
-  if (v >= 1e9) return `R$ ${n(v / 1e9, 1)} bi`;
-  if (v >= 1e6) return `R$ ${n(v / 1e6, 1)} mi`;
-  if (v >= 1e3) return `R$ ${n(v / 1e3, 0)} mil`;
+  // escolhe a unidade pelo valor já arredondado (R$ 999.800 vira "R$ 1 mi", não "R$ 1.000 mil")
+  if (v >= 999.95e6) return `R$ ${n(v / 1e9, 1)} bi`;
+  if (v >= 999.5e3) return `R$ ${n(v / 1e6, 1)} mi`;
+  if (v >= 999.5) return `R$ ${n(v / 1e3, v < 9999.5 ? 1 : 0)} mil`; // R$ 1,5 mil · R$ 43 mil
   return brl(cents);
 }
 

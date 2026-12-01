@@ -70,7 +70,7 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef, willFinish = [] 
   );
 }
 
-export default function AuctionBar({ auctions, current, onChoose, onSave, canManage, busy, push, tab }) {
+export default function AuctionBar({ auctions, current, onChoose, onSave, onRefresh, canManage, busy, push, tab }) {
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null); // null | { } novo | auction (editar)
@@ -97,23 +97,29 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
   // Criar o próximo leilão finaliza o(s) em andamento (é o único jeito de finalizar): confirma antes, com o que
   // fica travado e os refugos ainda sem destino (depois de finalizar, não dá mais para registrar).
   async function createAuction(d) {
-    if (ongoing.length) {
-      const refugos = ongoing.reduce((t, a) => t + (a.refugosSemDestino ?? 0), 0);
-      const names = ongoing.map((a) => `"${a.name}" (${fmtDay(a.date)})`).join(", ");
+    // lista recarregada na hora: os leilões em andamento e os refugos sem destino de agora (não os de quando a
+    // página abriu — alguém pode ter separado um refugo ou registrado um destino nesse meio-tempo)
+    const fresh = (await onRefresh?.()) ?? auctions;
+    const open = fresh.filter((a) => a.status === "ANDAMENTO").sort((a, b) => a.date.localeCompare(b.date));
+    if (open.length) {
+      const one = open.length === 1;
+      const refugos = open.reduce((t, a) => t + (a.refugosSemDestino ?? 0), 0);
+      const names = open.map((a) => `"${a.name}" (${fmtDay(a.date)})`).join(", ");
       const ok = await confirm({
-        title: `Criar "${d.name}" e finalizar ${ongoing.length === 1 ? "o leilão atual" : "os leilões em andamento"}?`,
-        message: `${ongoing.length === 1 ? "O leilão" : "Os leilões"} ${names} ${ongoing.length === 1 ? "será finalizado" : "serão finalizados"} e NÃO ${ongoing.length === 1 ? "pode" : "podem"} ser reaberto${ongoing.length === 1 ? "" : "s"} nem alterado${ongoing.length === 1 ? "" : "s"}: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar.`
+        title: `Criar "${d.name}" e finalizar ${one ? "o leilão atual" : "os leilões em andamento"}?`,
+        message: `${one ? "O leilão" : "Os leilões"} ${names} ${one ? "será finalizado" : "serão finalizados"} e NÃO ${one ? "pode" : "podem"} ser reaberto${one ? "" : "s"} nem alterado${one ? "" : "s"}: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar.`
           + (refugos ? `\n\nAtenção: ${refugos === 1 ? "1 refugo ainda está" : `${refugos} refugos ainda estão`} no recinto, sem destino. Registre na aba Refugos antes: depois não será possível.` : ""),
         confirmLabel: "Criar e finalizar",
         tone: "warn",
       });
       if (!ok) return false;
     }
-    const saved = await onSave(null, d);
+    // o servidor só finaliza os leilões confirmados aqui; se os abertos mudarem nesse meio-tempo, recusa (409)
+    const saved = await onSave(null, { ...d, finish: open.map((a) => a.id) });
     const fin = saved?.finished ?? [];
     push({
       title: "Leilão criado",
-      message: (fin.length ? `${fin.map((a) => `"${a.name}"`).join(", ")} foi para os finalizados. ` : "")
+      message: (fin.length ? `${fin.map((a) => `"${a.name}"`).join(", ")} ${fin.length === 1 ? "foi" : "foram"} para os finalizados. ` : "")
         + (saved?.opened === false ? `"${d.name}" foi criado. Escolha-o na lista de leilões quando terminar o formulário.` : `"${d.name}" já está aberto. Os lotes começam do 1.`),
     });
     return true;
