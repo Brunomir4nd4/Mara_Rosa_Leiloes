@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
 import { getSessionUser } from "../../lib/auth";
 import { SESSION_COOKIE } from "../../lib/session";
-import { OFFICE } from "../../lib/roles";
+import { STAFF } from "../../lib/roles";
 
 // Catálogo público: lotes do quadro + dados do desembarque vinculados (lidos a cada acesso)
 export const dynamic = "force-dynamic";
@@ -29,10 +29,10 @@ export default async function CatalogPage({ searchParams }) {
     const lots = normalLots.map((l) => strip(toPublicLot(l, normal)));
 
     // refugos (no recinto), com a etiqueta Refugo (sem motivo, fotos, vídeo ou destino):
-    // TI e Administrativo veem todos; o Criador só os dele; os demais (visitante, cliente, Curral) nenhum
-    const office = OFFICE.includes(who?.role);
-    const mine = office || who?.role === "CRIADOR"
-      ? entries.filter((e) => e.kind === "REFUGO" && !e.destino && (office || (e.ownerId && String(e.ownerId) === String(who.id))))
+    // a equipe (TI, Administrativo e Curral) vê todos; o Criador só os dele; visitante e cliente nenhum
+    const staff = STAFF.includes(who?.role);
+    const mine = staff || who?.role === "CRIADOR"
+      ? entries.filter((e) => e.kind === "REFUGO" && !e.destino && (staff || (e.ownerId && String(e.ownerId) === String(who.id))))
       : [];
     if (mine.length) {
       const asRefugo = (l) => ({ ...strip(l), video: null, refugo: true });
