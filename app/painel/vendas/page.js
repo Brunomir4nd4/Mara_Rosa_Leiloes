@@ -16,6 +16,13 @@ export const dynamic = "force-dynamic";
 
 const TZ = "America/Sao_Paulo";
 const pad = (n) => String(n).padStart(2, "0");
+
+// linhas vazias para a tabela mais curta (Por comprador / Por fazenda) terminar junto com a outra
+function FillerRows({ n }) {
+  return Array.from({ length: Math.max(0, n) }, (_, i) => (
+    <tr key={`fill-${i}`} className="rp-fill" aria-hidden="true"><td>{"\u00a0"}</td><td /><td /><td /></tr>
+  ));
+}
 const fmt = (n) => n.toLocaleString("pt-BR");
 const pct = (n, t) => (t ? `${Math.round((n / t) * 100)}%` : "0%");
 
@@ -54,6 +61,7 @@ export default async function VendasPage({ searchParams }) {
     filters.breed && `Raça: ${label(filters.breed)}`,
   ].filter(Boolean);
   const showAll = filters.status === "TODOS";
+  const pairRows = Math.max(r.byBuyer.length, r.byFarm.length);
 
   return (
     <div className="rp">
@@ -164,6 +172,7 @@ export default async function VendasPage({ searchParams }) {
           </section>
         )}
 
+        {/* as duas tabelas lado a lado com o mesmo número de linhas: a mais curta ganha linhas vazias (terminam juntas) */}
         <section className="rp-sec rp-cols">
           <div>
             <h3>Por comprador</h3>
@@ -176,6 +185,7 @@ export default async function VendasPage({ searchParams }) {
                   {r.byBuyer.map((b) => (
                     <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
+                  <FillerRows n={pairRows - r.byBuyer.length} />
                 </tbody>
               </table>
             )}
@@ -190,6 +200,7 @@ export default async function VendasPage({ searchParams }) {
                   {r.byFarm.map((b) => (
                     <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.byDay.length > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
+                  <FillerRows n={pairRows - r.byFarm.length} />
                 </tbody>
               </table>
             )}

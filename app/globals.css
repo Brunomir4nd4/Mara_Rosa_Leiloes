@@ -4259,3 +4259,4 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .val-2 b{font-weight:800;white-space:nowrap}
 .val-2 b small{margin-left:2px;font-size:.78em;font-weight:600;color:var(--mut)}
 .val-2>small{color:var(--mut);font-size:12px;white-space:nowrap}
+.rp-table tr.rp-fill td{color:transparent}
