@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { criadorPendente } from "./FarmForm";
 
 // Número que "sobe" até o valor ao aparecer (respeita quem prefere menos movimento)
 export function CountUp({ value, ms = 900 }) {
@@ -25,13 +26,13 @@ export function CountUp({ value, ms = 900 }) {
 }
 
 // Resumo no topo das abas Fazenda e Desembarque
-export default function Kpis({ tab, farms, entries }) {
+export default function Kpis({ tab, farms, entries, criadores }) {
   const heads = (list) => list.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const today = new Date().toLocaleDateString("sv-SE");
   const items = tab === "farm"
     ? [
         { label: "Fazendas", value: farms.length, hint: "cadastradas", hl: true },
-        { label: "Com telefone", value: farms.filter((f) => f.phone).length, hint: "contato para o dono" },
+        { label: "Sem criador", value: farms.filter((f) => criadorPendente(f, criadores)).length, hint: "sem criador ou com criador desativado", tone: "warn" },
         { label: "Com desembarque", value: new Set(entries.map((e) => e.farm)).size, hint: "já mandaram gado" },
         { label: "Cabeças", value: heads(entries), hint: "desembarcadas no total" },
       ]

@@ -12,6 +12,7 @@ import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach"
 import Icon from "../_ui/Icon";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useUnsavedChanges } from "./unsaved";
+import { criadorPendente } from "./FarmForm";
 
 // arrivedAt começa com a hora atual e segue o relógio até o usuário alterar (dateEdited)
 const EMPTY = { kind: "NORMAL", farm: "", arrivedAt: "", dateEdited: false, quantity: "", sexType: "", ageMonths: "", breed: "", quality: "", reason: "", notes: "", ownerId: "", driver: "", truckModel: "", plate: "", gta: "" };
@@ -71,7 +72,7 @@ const KIND_TABS = [
   { id: "REFUGO", label: "Refugo" },
 ];
 
-export default function CattleForm({ records, farms = [], lots = [], onAdd, onEntryChange, locked = false, api, onSplitRefugo }) {
+export default function CattleForm({ records, farms = [], criadores = null, lots = [], onAdd, onEntryChange, locked = false, api, onSplitRefugo }) {
   const [form, setForm] = useState(EMPTY);
 
   // data e hora automáticas: acompanham o relógio enquanto o usuário não alterar
@@ -110,7 +111,9 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
   };
 
   // Refugo: o Criador vem do cadastro da fazenda (amarração Fazenda → Desembarque)
-  const farmCriador = farms.find((x) => x.farmName === form.farm)?.criadorName ?? null;
+  const farmDoc = farms.find((x) => x.farmName === form.farm);
+  const farmPend = farmDoc ? criadorPendente(farmDoc, criadores) : "";
+  const farmCriador = farmPend ? null : farmDoc?.criadorName ?? null;
 
   useEffect(() => {
     const d = galleryRef.current;
@@ -236,7 +239,10 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
             <Select id="des-farm" value={form.farm} onChange={(v) => set("farm", v)} onBlur={() => touch("farm")}
               invalid={Boolean(show("farm"))} describedBy={show("farm") ? "des-farm-err" : "des-farm-hint"}
               placeholder={farmNames.length ? "Selecione a fazenda…" : "Nenhuma fazenda cadastrada"}
-              options={farmNames.map((n) => ({ value: n, label: n }))} />
+              options={farmNames.map((n) => {
+                const p = criadorPendente(farms.find((x) => x.farmName === n), criadores);
+                return { value: n, label: n, ...(p && { hint: p === "sem" ? "sem criador" : "criador desativado" }) };
+              })} />
             <FieldError id="des-farm-err" message={show("farm")} />
             {farmNames.length === 0 && (
               <p className="hint" id="des-farm-hint">Cadastre uma fazenda na aba Fazenda para registrar o desembarque.</p>
@@ -356,6 +362,7 @@ export default function CattleForm({ records, farms = [], lots = [], onAdd, onEn
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></svg>
                     {!form.farm ? <span>Escolha a fazenda: o criador vem do cadastro dela.</span>
                       : farmCriador ? <span><b>{farmCriador}</b> — vem do cadastro da fazenda. Só ele e a equipe veem este refugo.</span>
+                      : farmPend === "inativo" ? <span>O criador desta fazenda (<b>{farmDoc.criadorName}</b>) foi desativado. Escolha outro na aba <b>Fazenda</b> para alguém ver os refugos.</span>
                       : <span>Esta fazenda não tem criador. Defina na aba <b>Fazenda</b> para ele ver os refugos.</span>}
                   </div>
                 </div>

@@ -3405,6 +3405,12 @@ html.chat-full,html.chat-full body{overflow:hidden;overscroll-behavior:none}
 .farm-card dd{margin:2px 0 0;color:var(--txt2);font-size:14px;overflow-wrap:anywhere}
 .farm-card-cr{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px dashed var(--ln1)}
 .farm-card-cr>span{color:var(--y-ink);font:800 10.5px var(--font-display),sans-serif;letter-spacing:.12em;text-transform:uppercase}
+/* criador obrigatório: fazenda antiga sem criador (ou com o criador desativado) fica marcada */
+.farm-card.cr-pend{border-left-color:#ff9f43}
+.farm-card-cr.pend>span{color:#ff9f43}
+.farm-cr-pend{margin:0;color:#ffb877;font-size:13px;line-height:1.4}
+[data-theme="light"] .farm-cr-pend{color:#a24d00}
+.dash button.linkish:not(#_){display:inline;width:auto;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--y-ink);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .farm-card-cr .sel{width:100%}
 @media (max-width:420px){.farm-cards{grid-template-columns:minmax(0,1fr)}}
 /* tema claro: borda do menu na cor de destaque, sem o filete cinza ao lado do bloco da logo */
