@@ -1613,8 +1613,10 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 [data-theme="light"] .lb-stats>div,[data-theme="light"] .ps-stats>div,[data-theme="light"] .rt-stats>div,
 [data-theme="light"] .detail-card,[data-theme="light"] .board,[data-theme="light"] .ring,[data-theme="light"] .listing,
 [data-theme="light"] .rt-list,[data-theme="light"] .dash form{box-shadow:0 10px 30px -22px rgba(0,0,0,.35)}
-[data-theme="light"] .ring-lot{background:radial-gradient(400px 260px at 0% 0%,rgba(var(--y-rgb),.25),transparent 70%),#1d1d1d;color:#fff;
- --w:#fff;--mut:#b9b9b9;--s2:#262626;--ln1:#333;--txt2:#d6d6d6;--y-ink:var(--y)}
+/* Pista no tema claro: o bloco do lote acompanha o tema (claro), com o brilho da cor de destaque no canto */
+[data-theme="light"] .ring-lot{background:radial-gradient(400px 260px at 0% 0%,rgba(var(--y-rgb),.16),transparent 70%),var(--s1);color:var(--w)}
+[data-theme="light"] .ring-data>div{background:var(--s0);border-color:var(--ln1)}
+[data-theme="light"] .ring-data>div.ref dt{color:#b5530f}
 [data-theme="light"] .lt.is-free .lt-free,[data-theme="light"] .pen-free{color:#8a8a8a}
 [data-theme="light"] .toast{background:#fff;box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
 [data-theme="light"] .vbox p,[data-theme="light"] .vbox ul{color:#5a3a35}
@@ -3986,17 +3988,7 @@ html.as-full,html.as-full body{overflow:hidden}
 .dash .tbl .gta-badge:not(#_):not(#__){gap:8px;flex-wrap:nowrap}
 .dash .tbl button.gta-act:not(#_):not(#__){min-height:26px;height:26px;padding:0 8px;font-size:11.5px;box-shadow:none}
 .dash .tbl button.gta-act:not(#_):not(#__) svg{width:13px;height:13px}
-/* Pista no tema claro: o bloco do lote é escuro — todas as superfícies dentro dele (seletor de lotes, filtros,
-   item ativo, busca) usam tons escuros, sem partes brancas difíceis de ler */
-[data-theme="light"] .ring-lot{--s0:#141414;--s1:#1f1f1f;--s3:#333;--ln2:#444;--mut2:#9a9a9a;--k:#141414;color-scheme:dark}
-[data-theme="light"] .ring-lot .lp-pop{background:#232323;border-color:#383838;border-top-color:var(--y);box-shadow:0 24px 50px -16px rgba(0,0,0,.55)}
-[data-theme="light"] .ring-lot .lp-list li.act{background:#353535}
-[data-theme="light"] .ring-lot .lp-list li.cur{background:#2c2c2c}
-[data-theme="light"] .ring-lot .lp-txt strong{color:#fff}
-[data-theme="light"] .dash .ring-lot .lp-search input{background:#141414;color:#fff;border-color:#444}
-[data-theme="light"] .ring-lot .lp-f em{background:rgba(255,255,255,.12);color:#ddd}
-[data-theme="light"] .dash .pista .ring-lot .lp-f{color:#d6d6d6}
-[data-theme="light"] .dash .pista .ring-lot .lp-f.on{color:#fff}
+/* (Pista no tema claro: o bloco do lote e o seletor de lotes dentro dele usam as cores do tema claro) */
 
 /* Retirada: espaço entre o botão "Registrar retirada" e "Retiradas deste lote"; GTA com respiro */
 .rt-hist-lot{margin-top:22px}
