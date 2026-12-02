@@ -28,6 +28,20 @@ function MoneyInput({ id, value, onChange, invalid, describedBy, autoFocus }) {
 }
 
 const perHead = (cents, qty) => (cents && qty ? `${brl(Math.round(cents / qty))} por cabeça` : "");
+// total do lote embaixo do valor por cabeça
+const lotTotal = (cents, qty) => (cents && qty ? `Total do lote: ${brl(cents)} (${qty} ${qty === 1 ? "cabeça" : "cabeças"})` : "");
+
+// No leilão o valor é falado por cabeça: o campo recebe o valor por cabeça e guarda o total do lote
+// (por cabeça × cabeças), que é o que relatórios e retirada usam. Sem cabeças no lote, recebe o total.
+// saved = total gravado no banco: se a pessoa redigita o mesmo valor por cabeça que aparece na tela (arredondado),
+// o total original fica (um lote antigo de 3 cabeças com R$ 1.000.000,00 não vira R$ 999.999,99)
+function PerHeadMoney({ id, total, saved, q, onChange, invalid, describedBy }) {
+  if (!q) return <MoneyInput id={id} value={total} onChange={onChange} invalid={invalid} describedBy={describedBy} />;
+  return (
+    <MoneyInput id={id} value={total == null ? null : Math.round(total / q)} invalid={invalid} describedBy={describedBy}
+      onChange={(v) => onChange(v == null ? null : saved != null && v === Math.round(saved / q) ? saved : v * q)} />
+  );
+}
 
 function Field({ id, label: text, error, help, children, wide }) {
   return (
@@ -118,8 +132,8 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
         <div className="ring-grid" key={form.status}>
           {form.status === "ARREMATADO" && (
             <>
-              <Field id="ps-value" label="Valor do lote (arremate)" error={errors.value} help={perHead(form.value, q)}>
-                <MoneyInput id="ps-value" value={form.value} onChange={(v) => set("value", v)} invalid={!!errors.value} describedBy="ps-value-err" />
+              <Field id="ps-value" label={q ? "Valor por cabeça (arremate)" : "Valor do lote (arremate)"} error={errors.value} help={lotTotal(form.value, q)}>
+                <PerHeadMoney id="ps-value" total={form.value} saved={lot.pista?.value} q={q} onChange={(v) => set("value", v)} invalid={!!errors.value} describedBy="ps-value-err" />
               </Field>
               <Field id="ps-buyer" label="Comprador" error={errors.buyer}>
                 <input id="ps-buyer" autoComplete="off" placeholder="Nome do comprador" maxLength={120} value={form.buyer}
@@ -134,36 +148,36 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
                 <input id="ps-term" autoComplete="off" placeholder="Ou digite outro prazo" maxLength={60} value={form.term}
                   aria-invalid={errors.term ? "true" : "false"} aria-describedby="ps-term-err" onChange={(e) => set("term", e.target.value)} />
               </Field>
-              <Field id="ps-ownerAsk" label="Valor que o dono queria (opcional)" error={errors.ownerAsk} help={perHead(form.ownerAsk, q)}>
-                <MoneyInput id="ps-ownerAsk" value={form.ownerAsk} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+              <Field id="ps-ownerAsk" label={q ? "Valor por cabeça que o dono queria (opcional)" : "Valor que o dono queria (opcional)"} error={errors.ownerAsk} help={lotTotal(form.ownerAsk, q)}>
+                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
               </Field>
             </>
           )}
 
           {(form.status === "DEFENDIDO" || form.status === "NAO_ARREMATADO") && (
             <>
-              <Field id="ps-proposal" label={`Maior proposta recebida${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
-                error={errors.proposal} help={perHead(form.proposal, q)}>
-                <MoneyInput id="ps-proposal" value={form.proposal} onChange={(v) => set("proposal", v)} invalid={!!errors.proposal} describedBy="ps-proposal-err" />
+              <Field id="ps-proposal" label={`Maior proposta${q ? " por cabeça" : ""}${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
+                error={errors.proposal} help={lotTotal(form.proposal, q)}>
+                <PerHeadMoney id="ps-proposal" total={form.proposal} saved={lot.pista?.proposal} q={q} onChange={(v) => set("proposal", v)} invalid={!!errors.proposal} describedBy="ps-proposal-err" />
               </Field>
-              <Field id="ps-ownerAsk" label={`Valor que o dono queria${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
-                error={errors.ownerAsk} help={perHead(form.ownerAsk, q)}>
-                <MoneyInput id="ps-ownerAsk" value={form.ownerAsk} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+              <Field id="ps-ownerAsk" label={`Valor${q ? " por cabeça" : ""} que o dono queria${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
+                error={errors.ownerAsk} help={lotTotal(form.ownerAsk, q)}>
+                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
               </Field>
               {gap && (
                 <div className="ps-gap wide" aria-live="polite">
                   <span>Diferença entre a proposta e o pretendido</span>
-                  <strong>{brl(gap)}</strong>
-                  <em>{perHead(gap, q)}</em>
+                  <strong>{q ? perHead(gap, q) : brl(gap)}</strong>
+                  <em>{q ? lotTotal(gap, q) : ""}</em>
                 </div>
               )}
             </>
           )}
 
           {form.status === "AGUARDANDO" && (
-            <Field id="ps-ownerAsk" label="Valor que o dono quer (opcional)" error={errors.ownerAsk}
-              help={form.ownerAsk ? perHead(form.ownerAsk, q) : "Se o dono já informou o valor mínimo, anote aqui antes do lote entrar."} wide>
-              <MoneyInput id="ps-ownerAsk" value={form.ownerAsk} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+            <Field id="ps-ownerAsk" label={q ? "Valor por cabeça que o dono quer (opcional)" : "Valor que o dono quer (opcional)"} error={errors.ownerAsk}
+              help={form.ownerAsk ? lotTotal(form.ownerAsk, q) : "Se o dono já informou o valor mínimo, anote aqui antes do lote entrar."} wide>
+              <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
             </Field>
           )}
         </div>
@@ -320,7 +334,7 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
             <thead>
               <tr>
                 <th>Lote</th><th>Fazenda</th><th>Qtd.</th><th>Sexo / Tipo</th><th>Idade</th><th>Raça</th>
-                <th>Situação</th><th>Vlr lote</th><th>Comprador</th><th>Prazo</th>
+                <th>Situação</th><th>Valor (cab. / lote)</th><th>Comprador</th><th>Prazo</th>
               </tr>
             </thead>
             <tbody>
@@ -335,7 +349,15 @@ export default function PistaBoard({ lots, entries, onSave, goToLotes, auctionId
                   <td>{ageCol(s)}</td>
                   <td>{s.breeds.join(" / ")}</td>
                   <td><span className={`st st-${status.toLowerCase()}`}>{STATUS_INFO[status].short}</span></td>
-                  <td className="num">{status === "ARREMATADO" ? brl(lot.pista.value) : status === "AGUARDANDO" ? "" : <span className="muted">prop. {brl(lot.pista?.proposal)}</span>}</td>
+                  <td className="num">
+                    {status === "ARREMATADO" ? (
+                      s.quantity
+                        ? <span className="val-2"><b>{brl(Math.round(lot.pista.value / s.quantity))}<small>/cab.</small></b><small>{brl(lot.pista.value)}</small></span>
+                        : brl(lot.pista.value)
+                    ) : status === "AGUARDANDO" || !lot.pista?.proposal ? "" : (
+                      <span className="val-2 muted"><b>prop. {brl(s.quantity ? Math.round(lot.pista.proposal / s.quantity) : lot.pista.proposal)}{s.quantity ? <small>/cab.</small> : null}</b>{s.quantity ? <small>{brl(lot.pista.proposal)}</small> : null}</span>
+                    )}
+                  </td>
                   <td>{lot.pista?.buyer || ""}</td>
                   <td>{lot.pista?.term || ""}</td>
                 </tr>

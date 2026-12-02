@@ -6,7 +6,7 @@ import DatePicker from "../_ui/DatePicker";
 import Icon from "../_ui/Icon";
 import { STATUS_INFO, brl } from "../../lib/pista";
 import { label } from "../../lib/catalog";
-import { fmtDay, salesQuery } from "../../lib/sales";
+import { fmtDay, lotsLabel, salesQuery } from "../../lib/sales";
 
 // Aba "Vendas": resultado dos leilões (vem da Pista) com filtros por data, fazenda, comprador, raça e situação.
 // "Visualizar" e "Exportar PDF" abrem o relatório no mesmo padrão visual do relatório de pista.
@@ -53,6 +53,8 @@ export default function SalesBoard({ api }) {
   const o = data?.options;
   const showAll = f.status === "TODOS";
   const maxBuyer = useMemo(() => Math.max(1, ...(data?.byBuyer ?? []).map((b) => b.total)), [data]);
+  // mais de um dia no filtro: os lotes aparecem com o dia (cada leilão tem os seus lotes 1..N)
+  const multiDay = (data?.auctionsInReport ?? data?.byDay?.length ?? 0) > 1;
 
   return (
     <div className="sl">
@@ -186,7 +188,7 @@ export default function SalesBoard({ api }) {
                 <h2>Por comprador</h2>
                 {data.byBuyer.map((b) => (
                   <div key={b.key} className="sl-bar">
-                    <div><b>{b.key}</b><small>{b.lots.length} {b.lots.length === 1 ? "lote" : "lotes"} · {fmt(b.heads)} cab.</small></div>
+                    <div><b>{b.key}</b><small>{b.lots.length === 1 ? "Lote" : "Lotes"} {lotsLabel(b, multiDay)} · {fmt(b.heads)} cab.</small></div>
                     <strong>{brl(b.total)}</strong>
                     <i style={{ width: `${Math.max(3, (b.total / maxBuyer) * 100)}%` }} aria-hidden="true" />
                   </div>
@@ -196,7 +198,7 @@ export default function SalesBoard({ api }) {
                 <h2>Por fazenda vendedora</h2>
                 {data.byFarm.map((b) => (
                   <div key={b.key} className="sl-bar">
-                    <div><b>{b.key}</b><small>{b.lots.length} {b.lots.length === 1 ? "lote" : "lotes"} · {fmt(b.heads)} cab.</small></div>
+                    <div><b>{b.key}</b><small>{b.lots.length === 1 ? "Lote" : "Lotes"} {lotsLabel(b, multiDay)} · {fmt(b.heads)} cab.</small></div>
                     <strong>{brl(b.total)}</strong>
                     <i style={{ width: `${Math.max(3, (b.total / Math.max(1, ...data.byFarm.map((x) => x.total))) * 100)}%` }} aria-hidden="true" />
                   </div>

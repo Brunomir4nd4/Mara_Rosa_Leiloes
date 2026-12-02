@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { DESTINOS, DESTINO_INFO, SALE_ROLES, destinoOf, validateDestino } from "../../lib/refugo-destino";
 import { formatDateTime, toLocalInput } from "../../lib/datetime";
 import { maskPlate } from "../../lib/transport";
+
 import { brl } from "../../lib/pista";
 import DateTimePicker from "../_ui/DateTimePicker";
 import Icon from "../_ui/Icon";
 import { GtaNumberField } from "./GtaAttach";
 import { useConfirm } from "./confirm";
+import { TruckSuggestions, useKnownTrucks, withPlate } from "./trucks";
 
 const pct = (d) => (d ? formatDateTime(d) : "—");
 
@@ -81,6 +83,15 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setServerError(""); };
+  const trucks = useKnownTrucks();
+  // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
+  const autoTruck = useRef({});
+  const choosePlate = (v) => {
+    const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
+    autoTruck.current = auto;
+    setForm(next);
+  };
   const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" }, new Date(), entry.arrivedAt ?? entry.createdAt);
   const show = (k) => submitted && errors[k];
   const fld = (k, extra = "") => `fld${extra}${show(k) ? " has-err" : ""}`;
@@ -151,7 +162,7 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
                   <strong>Caminhão da volta</strong>
                   {entry.plate && !form.plate && (
                     <div className="tb-actions">
-                      <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" }))}>
+                      <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { plate: maskPlate(entry.plate ?? ""), driver: entry.driver ?? "", truckModel: entry.truckModel ?? "" }; setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" })); }}>
                         Mesmo da chegada ({entry.plate})
                       </button>
                     </div>
@@ -160,20 +171,21 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
                 <div className="grid tb-grid">
                   <div className={fld("driver")}>
                     <label htmlFor="rdd-driver">Motorista</label>
-                    <input id="rdd-driver" autoComplete="off" placeholder="Nome do motorista" maxLength={80} value={form.driver}
+                    <input id="rdd-driver" list="rdd-trucks-drivers" autoComplete="off" placeholder="Nome do motorista" maxLength={80} value={form.driver}
                       aria-invalid={show("driver") ? "true" : "false"} onChange={(e) => set("driver", e.target.value)} />
                     {show("driver") && <p className="ferr" role="alert">{errors.driver}</p>}
                   </div>
                   <div className={fld("truckModel")}>
                     <label htmlFor="rdd-model">Modelo</label>
-                    <input id="rdd-model" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60} value={form.truckModel}
+                    <input id="rdd-model" list="rdd-trucks-models" autoComplete="off" placeholder="Ex.: Volvo FH 540" maxLength={60} value={form.truckModel}
                       aria-invalid={show("truckModel") ? "true" : "false"} onChange={(e) => set("truckModel", e.target.value)} />
                     {show("truckModel") && <p className="ferr" role="alert">{errors.truckModel}</p>}
                   </div>
                   <div className={fld("plate")}>
                     <label htmlFor="rdd-plate">Placa</label>
-                    <input id="rdd-plate" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8} value={form.plate}
-                      aria-invalid={show("plate") ? "true" : "false"} onChange={(e) => set("plate", maskPlate(e.target.value))} />
+                    <input id="rdd-plate" list="rdd-trucks-plates" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8} value={form.plate}
+                      aria-invalid={show("plate") ? "true" : "false"} onChange={(e) => { choosePlate(e.target.value); setServerError(""); }} />
+                    <TruckSuggestions id="rdd-trucks" trucks={trucks} />
                     {show("plate") && <p className="ferr" role="alert">{errors.plate}</p>}
                   </div>
                 </div>
