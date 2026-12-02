@@ -28,10 +28,11 @@ const fmt = (n) => n.toLocaleString("pt-BR");
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 const lotNo = (n) => String(n).padStart(2, "0");
 
-function QualityBadges({ qualities }) {
-  if (!qualities?.length) return null;
+function QualityBadges({ qualities, refugo = false }) {
+  if (!qualities?.length && !refugo) return null;
   return (
     <span className="qs">
+      {refugo && <span className="q q-refugo inline">Refugo</span>}
       {qualities.map((q) => <span key={q} className={`q q-${q.toLowerCase()} inline`}>{label(q)}</span>)}
     </span>
   );
@@ -55,7 +56,7 @@ function LotCard({ lot, index, onOpen }) {
     <li className="card" style={{ "--i": Math.min(index, 12) }}>
       <button type="button" className="card-btn" onClick={() => onOpen(lot)} onMouseEnter={play} onMouseLeave={stop}
         onFocus={play} onBlur={stop}
-        aria-label={`Lote ${lot.lot}: ${title}${mixed ? ` (${lot.categories.map(label).join(", ")})` : ""}, ${lot.breeds.map(label).join(" e ")}, ${ageLabel(lot.ageMin, lot.ageMax)}${lot.qualities.length ? `, qualidade ${lot.qualities.map(label).join(" e ")}` : ""}. Ver detalhes`}>
+        aria-label={`Lote ${lot.lot}${lot.refugo ? " (refugo)" : ""}: ${title}${mixed ? ` (${lot.categories.map(label).join(", ")})` : ""}, ${lot.breeds.map(label).join(" e ")}, ${ageLabel(lot.ageMin, lot.ageMax)}${lot.qualities.length ? `, qualidade ${lot.qualities.map(label).join(" e ")}` : ""}. Ver detalhes`}>
         <div className="media">
           {lot.video ? (
             <>
@@ -73,7 +74,7 @@ function LotCard({ lot, index, onOpen }) {
         <div className="info">
           <div className="info-head">
             <h3>{title}</h3>
-            <QualityBadges qualities={lot.qualities} />
+            <QualityBadges qualities={lot.qualities} refugo={lot.refugo} />
           </div>
           {mixed && <p className="mix" aria-hidden="true">{lot.categories.map(label).join(" + ")}</p>}
           <ul className="specs" aria-hidden="true">
@@ -119,7 +120,7 @@ function Player({ lot, onClose }) {
             <p className="kicker">Lote {lotNo(lot.lot)}</p>
             <h2 id="player-title">{lotTitle(lot)}</h2>
             <div className="tags">
-              <QualityBadges qualities={lot.qualities} />
+              <QualityBadges qualities={lot.qualities} refugo={lot.refugo} />
               {res && <span className="res inline">{res}</span>}
             </div>
             <dl>
