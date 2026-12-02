@@ -1,7 +1,6 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../lib/api";
 import { updateFarm } from "../../../../../lib/db";
 import { logEvent } from "../../../../../lib/logs";
-import { STAFF } from "../../../../../lib/roles";
 import { farmInput } from "../shared";
 
 export const runtime = "nodejs";
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
 // Edita o cadastro da fazenda (titular, telefone, nome, nome fantasia, CNPJ). O Criador tem rota própria.
 // Leilões finalizados não mudam: continuam com o cadastro de quando foram finalizados.
 export async function PUT(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["farm"]);
   if (denied) return denied;
   const { data, error } = farmInput(await readJson(request));
   if (error) return fail(error, 400);

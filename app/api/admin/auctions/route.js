@@ -1,7 +1,7 @@
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, requireUser, serverError } from "../../../../lib/api";
 import { createAuction, defaultAuctionId, listAuctions } from "../../../../lib/db";
 import { logEvent } from "../../../../lib/logs";
-import { OFFICE, STAFF } from "../../../../lib/roles";
+import { DATA_TABS, OFFICE } from "../../../../lib/roles";
 import { auctionInput } from "./shared";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Leilões (em andamento e finalizados) + qual é o padrão (em andamento mais próximo)
 export async function GET(request) {
-  const { denied } = await requireUser(request, STAFF);
+  const { denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     const [list, def] = await Promise.all([listAuctions(), defaultAuctionId()]);

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "../_ui/Select";
 import DatePicker from "../_ui/DatePicker";
 import Icon from "../_ui/Icon";
-import { STATUS_INFO, brl } from "../../lib/pista";
+import { STATUS_INFO, brl, channelLabel } from "../../lib/pista";
 import { label } from "../../lib/catalog";
 import { fmtDay, lotsLabel, salesQuery } from "../../lib/sales";
 
@@ -24,6 +24,23 @@ const PERIODS = [
   { id: "30", label: "30 dias", get: () => ({ from: shift(29), to: today() }) },
   { id: "year", label: "Este ano", get: () => ({ from: `${today().slice(0, 4)}-01-01`, to: today() }) },
 ];
+
+// Quadro de barras: total vendido por grupo (vendedor, canal…)
+function GroupBars({ title, groups }) {
+  const max = Math.max(1, ...groups.map((g) => g.total));
+  return (
+    <section className="sl-card">
+      <h2>{title}</h2>
+      {groups.map((g) => (
+        <div key={g.key} className="sl-bar">
+          <div><b>{g.key}</b><small>{g.lots.length} {g.lots.length === 1 ? "lote" : "lotes"} · {fmt(g.heads)} cab.</small></div>
+          <strong>{brl(g.total)}</strong>
+          <i style={{ width: `${Math.max(3, (g.total / max) * 100)}%` }} aria-hidden="true" />
+        </div>
+      ))}
+    </section>
+  );
+}
 
 export default function SalesBoard({ api }) {
   const [f, setF] = useState(EMPTY);
@@ -146,7 +163,9 @@ export default function SalesBoard({ api }) {
                     <span className="sl-date" data-l="Data">{fmtDay(x.date)}</span>
                     <span className="sl-lot"><b>Lote {pad(x.lot)}</b>{showAll && <em className={`pill p-${x.status.toLowerCase()}`}>{STATUS_INFO[x.status].short}</em>}</span>
                     <span className="sl-farm"><b>{x.farm}</b><small>{x.title} · {x.breeds.map(label).join(" / ")}</small></span>
-                    <span className="sl-buyer"><b>{x.buyer || "—"}</b><small>{x.term || (x.status === "DEFENDIDO" ? `Pretendido ${brl(x.ownerAsk)}` : "")}</small></span>
+                    <span className="sl-buyer"><b>{x.buyer || "—"}</b><small>{x.status === "ARREMATADO"
+                      ? [x.term, x.seller && `Vend. ${x.seller}`, channelLabel(x.channel)].filter(Boolean).join(" · ")
+                      : x.status === "DEFENDIDO" ? `Pretendido ${brl(x.ownerAsk)}` : ""}</small></span>
                     <span className="sl-val n">
                       <b>{x.status === "ARREMATADO" ? brl(x.value) : x.proposal ? brl(x.proposal) : "—"}</b>
                       <small>{x.perHead ? `${brl(x.perHead)}/cab.` : x.proposal ? "maior proposta" : ""}</small>
@@ -206,7 +225,13 @@ export default function SalesBoard({ api }) {
               </section>
             </div>
           )}
-          <p className="sl-note">A data de cada venda é a data do leilão em que o lote foi vendido.</p>
+          {data.bySeller?.length > 0 && (
+            <div className="sl-cols">
+              <GroupBars title="Por vendedor" groups={data.bySeller} />
+              <GroupBars title="Por canal de venda" groups={data.byChannel} />
+            </div>
+          )}
+          <p className="sl-note">A data de cada venda é a data do leilão em que o lote foi vendido. Vendedor e canal são registrados pelo vendedor na aba Pista.</p>
         </>
       )}
     </div>

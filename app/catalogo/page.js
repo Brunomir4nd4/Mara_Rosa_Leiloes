@@ -1,4 +1,4 @@
-import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLots } from "../../lib/db";
+import { defaultAuctionId, listEntries, listPublicAuctions, listPublicLotStatus, listPublicLots } from "../../lib/db";
 import { toPublicLot } from "../../lib/catalog";
 import { cookies } from "next/headers";
 import Catalog from "../_catalogo/Catalog";
@@ -20,7 +20,9 @@ export default async function CatalogPage({ searchParams }) {
     const def = (await defaultAuctionId())?.toString();
     const current = auctions.find((a) => a.id === asked) ?? auctions.find((a) => a.id === def) ?? auctions[0] ?? null;
     // sem leilão: nada (listEntries sem id traria o desembarque de todos os leilões)
-    const [entries, publicLots] = current ? await Promise.all([listEntries(current.id), listPublicLots(current.id)]) : [[], []];
+    const [entries, publicLots, statuses] = current
+      ? await Promise.all([listEntries(current.id), listPublicLots(current.id), listPublicLotStatus(current.id)])
+      : [[], [], []];
     // sem campos internos de refugo (motivo) no que vai para o navegador
     const strip = ({ refugo, reasons, mediaCount, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) });
     const normal = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
@@ -31,7 +33,7 @@ export default async function CatalogPage({ searchParams }) {
     const lots = publicLots
       .map((l) => (l.kind === "REFUGO" ? { ...strip(toPublicLot(l, loose)), farm: null, video: null, refugo: true } : strip(toPublicLot(l, normal))))
       .filter((l) => l.quantity > 0);
-    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} />;
+    return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} statuses={statuses} />;
   } catch (e) {
     // banco fora do ar: mostra um aviso amigável em vez de erro 500
     console.error("Catálogo indisponível:", e.message);

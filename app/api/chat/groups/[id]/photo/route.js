@@ -1,4 +1,4 @@
-import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../lib/api";
 import { canAccess, isGroupId, updateGroup } from "../../../../../../lib/chat";
 import { MEDIA_TYPES, removeMediaFile, saveUpload } from "../../../../../../lib/files";
 import { logEvent } from "../../../../../../lib/logs";
@@ -7,7 +7,7 @@ import { canManageGroups, sender } from "../../../access";
 export const runtime = "nodejs";
 
 async function guard(request, params) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return { denied };
   if (!canManageGroups(user)) return { denied: fail("Só TI e Administrativo podem mudar a foto do grupo.", 403) };
   const chatId = `g|${(await params).id}`;

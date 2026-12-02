@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DESTINOS, DESTINO_INFO, SALE_ROLES, destinoOf, validateDestino } from "../../lib/refugo-destino";
 import { formatDateTime, toLocalInput } from "../../lib/datetime";
+import { STAFF } from "../../lib/roles";
 import { maskPlate } from "../../lib/transport";
 
 import { brl } from "../../lib/pista";
@@ -35,7 +36,7 @@ export default function RefugoDestino({ entry, me, api, onChange }) {
   const [open, setOpen] = useState(false);
   const status = destinoOf(entry);
   const d = entry.destino;
-  const isCriador = me.role === "CRIADOR";
+  const isCriador = !STAFF.includes(me.role); // fora da equipe: só os próprios refugos
   const canSale = SALE_ROLES.includes(me.role);
   // registro travado (leilão finalizado) não muda; venda só TI e Administrativo alteram
   const editable = !isCriador && !entry.locked && api && onChange && (status !== "VENDIDO" || canSale);

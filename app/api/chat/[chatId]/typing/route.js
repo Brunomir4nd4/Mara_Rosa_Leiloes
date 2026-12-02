@@ -1,4 +1,4 @@
-import { fail, json, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../lib/api";
 import { setTyping, touchPresence, typingIn } from "../../../../../lib/chat";
 import { resolveChat, sender } from "../../access";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // Quem está digitando nesta conversa (e renova o "online" de quem consulta)
 export async function GET(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const r = await resolveChat((await params).chatId, user);
   if (r.error) return fail(r.error, r.status);
@@ -21,7 +21,7 @@ export async function GET(request, { params }) {
 
 // "Estou digitando" (o cliente envia no máximo a cada 3 s enquanto digita)
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const r = await resolveChat((await params).chatId, user);
   if (r.error) return fail(r.error, r.status);

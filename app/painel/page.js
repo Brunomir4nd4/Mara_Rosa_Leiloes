@@ -6,6 +6,7 @@ import FarmForm from "./FarmForm";
 import CattleForm from "./CattleForm";
 import LotsBoard from "./LotsBoard";
 import PistaBoard from "./PistaBoard";
+import SellerQueue from "./SellerQueue";
 import RetiradaBoard from "./RetiradaBoard";
 import AdminBoard from "./AdminBoard";
 import ThemePicker, { useTheme } from "./ThemePicker";
@@ -23,7 +24,8 @@ import { UnsavedContext, useUnsavedGuard } from "./unsaved";
 import { ConfirmContext, useConfirmHost } from "./confirm";
 import { forgetTrucks } from "./trucks";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
-import { STATUS_INFO, brl } from "../../lib/pista";
+import { STATUS_INFO, brl, channelLabel } from "../../lib/pista";
+import { DATA_TABS, OFFICE, canListCriadores } from "../../lib/roles";
 
 const SECTIONS = [
   { id: "farm", label: "Fazenda", title: "Cadastro da fazenda", sub: "Dados do titular e da propriedade." },
@@ -38,6 +40,8 @@ const SECTIONS = [
 ];
 
 const pad = (n) => String(n).padStart(2, "0");
+// o usuário tem alguma aba que usa os dados do leilão (fazendas, leilões, desembarque e lotes)?
+const usesData = (u) => Boolean(u?.tabs.some((t) => DATA_TABS.includes(t)));
 
 // Ícones das abas (aparecem no menu lateral e na barra inferior do celular)
 const NAV_ICONS = {
@@ -63,7 +67,10 @@ export default function PainelPage() {
   const [capacity, setCapacity] = useState({ total: 40, max: 500 });
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [me, setMe] = useState(null); // usuário logado e abas que a função dele vê
+  const [me, setMe] = useState(null); // usuário logado e abas que ele vê (padrão da função ou escolhidas pelo administrador)
+  const meRef = useRef(null); // o mesmo, para a conferência das abas (foco e visibilidade chegam juntos)
+  meRef.current = me;
+  const tabsCheck = useRef(null); // conferência das abas em andamento
   const [refugos, setRefugos] = useState([]);
   const [criadores, setCriadores] = useState(null); // null = ainda não carregou
   const [criadoresErro, setCriadoresErro] = useState(false);
@@ -71,6 +78,8 @@ export default function PainelPage() {
   const loadCriadores = () => api("/api/admin/criadores")
     .then((c) => { setCriadores(c); setCriadoresErro(false); })
     .catch(() => setCriadoresErro(true));
+  const [sellers, setSellers] = useState([]); // vendedores (usuários Pista) para o escritório corrigir na Pista
+  const [pistaView, setPistaView] = useState("resultado"); // escritório na Pista: "resultado" (console) ou "fila" (fila dos vendedores)
   const [auctions, setAuctions] = useState([]); // leilões (em andamento e finalizados)
   const [auctionId, setAuctionId] = useState(null); // leilão escolhido: Desembarque, Lotes, Pista e Retirada são dele
   const [auctionLoading, setAuctionLoading] = useState(false);
@@ -90,7 +99,35 @@ export default function PainelPage() {
     if (id === active) return;
     if (!(await confirmLeave())) return;
     setActive(id);
+    refreshTabs();
   }
+  // Abas mudadas pelo administrador valem na hora: confere ao trocar de aba e ao voltar para a janela.
+  // Aba tirada some do menu (e a aberta volta para a primeira); aba nova aparece.
+  // Qualquer mudança (abas ou função) recarrega os dados: cada aba muda o que o servidor manda
+  // (ex.: a Pista traz os valores; a Retirada, as retiradas; Fazenda/Desembarque/Lotes, os dados completos).
+  function refreshTabs() {
+    if (tabsCheck.current) return tabsCheck.current; // uma conferência por vez
+    tabsCheck.current = (async () => {
+      const u = await api("/api/auth/me").catch(() => null);
+      const cur = meRef.current;
+      if (!u || !cur || (u.tabs.join() === cur.tabs.join() && u.role === cur.role)) return;
+      const next = { ...cur, tabs: u.tabs, role: u.role };
+      meRef.current = next;
+      setMe(next);
+      if (!usesData(next)) { setFarms([]); setEntries([]); setLots([]); setPickups([]); }
+      loadData(next).catch(() => {});
+      push({ type: "info", title: "Suas abas mudaram", message: "O administrador mudou as abas que você pode ver." });
+    })().finally(() => { tabsCheck.current = null; });
+    return tabsCheck.current;
+  }
+  useEffect(() => {
+    if (!me) return;
+    const onFocus = () => document.visibilityState === "visible" && refreshTabs();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
 
   // Efeitos: luz que segue o mouse nos cartões e ondulação ao clicar nos botões
   useEffect(() => {
@@ -129,7 +166,7 @@ export default function PainelPage() {
     if (SECTIONS.some((s) => s.id === saved)) setActive(saved);
     setRestored(true);
   }, []);
-  // aba salva que a função não vê (ex.: Curral com ?aba=pista) volta para Fazenda
+  // aba salva que o usuário não vê (ex.: Curral com ?aba=pista) volta para a primeira aba dele
   useEffect(() => {
     if (me && !me.tabs.includes(active)) setActive(me.tabs[0]);
   }, [me, active]);
@@ -153,24 +190,29 @@ export default function PainelPage() {
     return data;
   }
 
+  // Carrega o que as abas do usuário usam: dados do leilão (Fazenda, Desembarque, Lotes, Pista, Retirada, Admin)
+  // e/ou os refugos. Ex.: o Criador (só Refugos e Chat) carrega só os refugos dele.
+  async function loadData(u) {
+    if (!usesData(u)) {
+      if (u.tabs.includes("refugos")) setRefugos(await api("/api/refugos"));
+      return;
+    }
+    if (canListCriadores(u)) loadCriadores();
+    if (u.tabs.includes("pista") && OFFICE.includes(u.role)) api("/api/admin/sellers").then(setSellers).catch(() => {});
+    const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
+    setFarms(f); setAuctions(au.auctions);
+    // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
+    let saved = null;
+    try { saved = localStorage.getItem("painel:leilao"); } catch {}
+    const pick = au.auctions.some((a) => a.id === saved) ? saved : au.defaultId;
+    if (pick) await loadAuction(pick, u);
+    setAuctionId(pick);
+  }
   useEffect(() => {
     (async () => {
       const u = await api("/api/auth/me");
       setMe(u);
-      if (u.role === "CRIADOR") {
-        // o Criador só carrega os refugos dele
-        setRefugos(await api("/api/refugos"));
-        return;
-      }
-      loadCriadores();
-      const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
-      setFarms(f); setAuctions(au.auctions);
-      // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
-      let saved = null;
-      try { saved = localStorage.getItem("painel:leilao"); } catch {}
-      const pick = au.auctions.some((a) => a.id === saved) ? saved : au.defaultId;
-      if (pick) await loadAuction(pick, u);
-      setAuctionId(pick);
+      await loadData(u);
     })()
       .catch((e) => setLoadError(e.message))
       .finally(() => setLoading(false));
@@ -344,7 +386,7 @@ export default function PainelPage() {
       // o comprador pode ter sido corrigido: atualiza o histórico de retiradas
       if (updated.pickedUp && can("pickup")) api(`/api/admin/pickups?auction=${auctionId}`).then(setPickups).catch(() => {});
       const p = updated.pista;
-      const detail = p.status === "ARREMATADO" ? `${brl(p.value)} · ${p.buyer}`
+      const detail = p.status === "ARREMATADO" ? [brl(p.value), p.buyer, p.seller?.name, channelLabel(p.channel)].filter(Boolean).join(" · ")
         : p.status === "DEFENDIDO" ? `Proposta de ${brl(p.proposal)} recusada pelo dono`
         : STATUS_INFO[p.status].hint;
       push({ type: p.status === "ARREMATADO" ? "success" : "info", title: `Lote ${pad(updated.lot)} · ${STATUS_INFO[p.status].label}`, message: detail });
@@ -353,6 +395,49 @@ export default function PainelPage() {
       throw e;
     }
   }
+
+  // Vendedor (usuário Pista) registra a venda do lote arrematado no próprio nome, com o canal
+  async function claimSale(lot, channel) {
+    try {
+      const updated = await api(`/api/admin/lots/${lot.id}/pista`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel }),
+      });
+      setLots((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+      push({ type: "success", title: `Lote ${pad(updated.lot)} registrado`, message: `${brl(updated.pista.value)} · ${channelLabel(updated.pista.channel)}` });
+    } catch (e) {
+      push({ type: "error", title: "Não foi possível registrar", message: e.message });
+      // outro vendedor pode ter pegado o lote: atualiza a fila
+      if (auctionId) api(`/api/admin/lots?auction=${auctionId}`).then(setLots).catch(() => {});
+      throw e;
+    }
+  }
+
+  // Escritório na Fila dos vendedores: define ou corrige o vendedor e o canal de um lote arrematado
+  async function setSale(lot, sellerId, channel) {
+    try {
+      const updated = await api(`/api/admin/lots/${lot.id}/pista`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ saleOnly: true, sellerId, channel, expectedSellerId: lot.pista?.seller?.id ?? null }),
+      });
+      setLots((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+      const p = updated.pista;
+      push({ type: "success", title: `Lote ${pad(updated.lot)} atualizado`, message: [p.seller?.name ?? "Sem vendedor", channelLabel(p.channel)].filter(Boolean).join(" · ") });
+    } catch (e) {
+      push({ type: "error", title: "Não foi possível salvar o vendedor", message: e.message });
+      throw e;
+    }
+  }
+
+  // Fila dos vendedores ao vivo: com a fila aberta (vendedor, ou escritório em "Fila dos vendedores"),
+  // busca os lotes a cada 5 s (lotes arrematados e registros dos vendedores chegam sozinhos)
+  const queueOpen = active === "pista" && (me?.role === "PISTA" || pistaView === "fila");
+  useEffect(() => {
+    if (!queueOpen || !auctionId) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") api(`/api/admin/lots?auction=${auctionId}`).then(setLots).catch(() => {});
+    }, 5000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queueOpen, auctionId]);
 
   async function logout() {
     if (!(await confirmLeave())) return;
@@ -418,10 +503,10 @@ export default function PainelPage() {
 
   // aba Refugos: recarrega ao abrir (anexos e vínculos podem ter mudado em outra aba)
   useEffect(() => {
-    if ((active === "farm" || active === "cattle") && me && me.role !== "CRIADOR") { loadCriadores(); return; }
+    if ((active === "farm" || active === "cattle") && canListCriadores(me)) { loadCriadores(); return; }
     if (active !== "refugos" || !me) return;
     api("/api/refugos").then(setRefugos).catch(() => {});
-    if (me.role !== "CRIADOR") loadCriadores();
+    if (canListCriadores(me)) loadCriadores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, me]);
 
@@ -522,7 +607,33 @@ export default function PainelPage() {
               <AdminBoard me={me} lots={lots} entries={entries} api={api} push={push} onLotChange={updateLot} />
             )}
             {active === "pista" && can("pista") && (
-              <PistaBoard key={auctionId} lots={lots} entries={entries} onSave={savePista} goToLotes={() => goTo("lots")} auctionId={auctionId} locked={auction?.status === "FINALIZADO"} />
+              me.role === "PISTA" ? (
+                <SellerQueue key={auctionId} me={me} lots={lots} entries={entries} onClaim={claimSale} locked={auction?.status === "FINALIZADO"} />
+              ) : !OFFICE.includes(me.role) ? (
+                <PistaBoard key={auctionId} lots={lots} entries={entries} onSave={savePista} goToLotes={() => goTo("lots")} auctionId={auctionId}
+                  locked={auction?.status === "FINALIZADO"} />
+              ) : (
+                <>
+                  <div className="pv-switch" role="tablist" aria-label="Visão da Pista">
+                    {[["resultado", "Resultado dos lotes"], ["fila", "Fila dos vendedores"]].map(([id, text]) => (
+                      <button key={id} type="button" role="tab" aria-selected={pistaView === id} className={pistaView === id ? "on" : ""}
+                        onClick={async () => { if (id !== pistaView && (await confirmLeave())) setPistaView(id); }}>
+                        {text}
+                        {id === "fila" && (() => {
+                          const n = lots.filter((l) => l.kind !== "REFUGO" && l.pista?.status === "ARREMATADO" && !l.pista.seller).length;
+                          return n ? <em>{n}</em> : null;
+                        })()}
+                      </button>
+                    ))}
+                  </div>
+                  {pistaView === "fila" ? (
+                    <SellerQueue key={auctionId} me={me} lots={lots} entries={entries} office sellers={sellers} onSetSale={setSale} locked={auction?.status === "FINALIZADO"} />
+                  ) : (
+                    <PistaBoard key={auctionId} lots={lots} entries={entries} onSave={savePista} goToLotes={() => goTo("lots")} auctionId={auctionId}
+                      locked={auction?.status === "FINALIZADO"} />
+                  )}
+                </>
+              )
             )}
           </>
         )}

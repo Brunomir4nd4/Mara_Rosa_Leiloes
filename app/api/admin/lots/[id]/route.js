@@ -1,15 +1,14 @@
 import { unlinkLot } from "../../../../../lib/db";
 import { removeLotVideo } from "../../../../../lib/blob";
-import { fail, json, requireUser, serverError } from "../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../lib/api";
 import { logEvent } from "../../../../../lib/logs";
-import { STAFF } from "../../../../../lib/roles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Desvincula o lote: os registros do desembarque voltam a ficar sem lote
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["lots"]);
   if (denied) return denied;
 
   const { id } = await params;

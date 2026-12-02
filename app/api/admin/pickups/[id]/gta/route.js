@@ -1,16 +1,15 @@
 import { checkPickupOpen, clearPickupGtaFile, setPickupGtaFile } from "../../../../../../lib/db";
 import { removeMediaFile } from "../../../../../../lib/files";
 import { receiveGtaFile } from "../../../../../../lib/gta";
-import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { OFFICE } from "../../../../../../lib/roles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Anexo da GTA da retirada (opcional): envia ou troca (POST) e remove (DELETE). Só o escritório.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["pickup"]);
   if (denied) return denied;
 
   const { id } = await params;
@@ -43,7 +42,7 @@ export async function POST(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["pickup"]);
   if (denied) return denied;
 
   const { id } = await params;

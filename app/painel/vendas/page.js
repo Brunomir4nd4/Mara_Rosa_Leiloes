@@ -2,11 +2,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { listAuctions, listEntries, listLots } from "../../../lib/db";
 import { getSessionUser } from "../../../lib/auth";
-import { OFFICE } from "../../../lib/roles";
 import { SESSION_COOKIE } from "../../../lib/session";
 import { STATUS_INFO, brl } from "../../../lib/pista";
 import { label } from "../../../lib/catalog";
-import { buildSales, fmtDay, lotsLabel, parseSalesFilters } from "../../../lib/sales";
+import { buildSales, fmtDay, lotsLabel, parseSalesFilters, salesEntriesFor } from "../../../lib/sales";
 import DayBars from "./DayBars";
 import ReportActions from "../relatorio/ReportActions";
 import Icon from "../../_ui/Icon";
@@ -40,11 +39,12 @@ export default async function VendasPage({ searchParams }) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getSessionUser(token);
   if (!user) redirect("/api/auth/logout?next=/painel/vendas");
-  if (!OFFICE.includes(user.role)) redirect("/painel");
+  if (!user.tabs.includes("vendas")) redirect("/painel");
 
   const filters = parseSalesFilters(await searchParams);
   const [lots, entries, auctions] = await Promise.all([listLots(), listEntries(), listAuctions()]);
-  const r = buildSales(lots, entries, filters, auctions);
+  // venda de refugo (valor e comprador) só para TI e Administrativo
+  const r = buildSales(lots, salesEntriesFor(entries, user.role), filters, auctions);
   const chosen = auctions.find((a) => a.id === filters.auction);
   const t = r.totals;
   const issued = new Date().toLocaleString("pt-BR", { timeZone: TZ, dateStyle: "long", timeStyle: "short" });

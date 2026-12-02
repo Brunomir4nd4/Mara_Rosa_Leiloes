@@ -1,9 +1,9 @@
 import { addEntry, listEntries, resolveAuction } from "../../../../lib/db";
 import { BREEDS, ENTRY_KINDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES } from "../../../../lib/catalog";
-import { fail, json, readJson, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { STAFF } from "../../../../lib/roles";
-import { entryForRole } from "../../../../lib/refugo-destino";
+import { DATA_TABS } from "../../../../lib/roles";
+import { entriesForUser } from "../../../../lib/visibility";
 import { arrivalError } from "../../../../lib/datetime";
 import { gtaError, normalizeGta, normalizeTransport, transportErrors } from "../../../../lib/transport";
 
@@ -13,13 +13,14 @@ const auctionParam = (request) => new URL(request.url).searchParams.get("auction
 
 // Registros do desembarque (gado que chegou de cada fazenda)
 export async function GET(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
     const auction = await resolveAuction(auctionParam(request));
     const list = await listEntries(auction._id.toString());
-    // venda de refugo (valor e comprador) só para TI e Administrativo
-    return json(list.map((e) => entryForRole(e, user.role)));
+    // venda de refugo (valor e comprador) só para TI e Administrativo;
+    // só Pista e/ou Admin (vídeos): a composição dos lotes, sem dados pessoais, GTA, anexos nem refugos
+    return json(entriesForUser(list, user));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);
@@ -32,7 +33,7 @@ const intIn = (v, max) => {
 };
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle"]);
   if (denied) return denied;
 
   const b = await readJson(request);

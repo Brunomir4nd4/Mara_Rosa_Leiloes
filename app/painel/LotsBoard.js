@@ -10,7 +10,7 @@ import { GtaBadge } from "./GtaAttach";
 import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
-import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
+import { useConfirmLeave } from "./unsaved";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => n.toLocaleString("pt-BR");
@@ -63,8 +63,6 @@ function LinkForm({ lot, farms, available, onLink, goToDesembarque }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
-  // alterações não salvas: a fazenda escolhida (e os registros marcados) ainda não vinculados
-  useUnsavedChanges(Boolean(farm) || saving, `o vínculo do lote ${pad(lot)}`);
 
   const pool = kind === "REFUGO" ? refugo : normal;
   const farmOptions = farms.map((f) => {

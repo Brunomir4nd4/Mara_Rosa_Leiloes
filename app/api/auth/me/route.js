@@ -16,7 +16,7 @@ export async function GET(request) {
     cpf: formatCpf(user.cpf),
     role: user.role,
     roleLabel: ROLE_INFO[user.role].label,
-    tabs: ROLE_INFO[user.role].tabs,
+    tabs: user.tabs, // padrão da função ou personalizadas pelo administrador
     system: user.system,
     avatar: avatarUrl(await getAvatar(user.cpf).catch(() => null)),
   });

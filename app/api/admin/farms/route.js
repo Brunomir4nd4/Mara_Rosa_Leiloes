@@ -1,24 +1,26 @@
 import { addFarm, listFarms } from "../../../../lib/db";
 import { farmInput } from "./shared";
-import { fail, json, readJson, requireAdmin, requireUser, serverError } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
-import { STAFF } from "../../../../lib/roles";
+import { DATA_TABS } from "../../../../lib/roles";
+import { farmsForUser } from "../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
 
 export async function GET(request) {
-  const denied = await requireAdmin(request);
+  const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
-    return json(await listFarms());
+    // só Pista e/ou Admin (vídeos): só o nome da fazenda (sem titular, CPF, telefone e CNPJ)
+    return json(farmsForUser(await listFarms(), user));
   } catch (e) {
     return serverError(e);
   }
 }
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["farm"]);
   if (denied) return denied;
 
   const b = await readJson(request);

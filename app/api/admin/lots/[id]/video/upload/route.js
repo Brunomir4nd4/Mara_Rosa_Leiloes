@@ -1,7 +1,6 @@
 import { handleUpload } from "@vercel/blob/client";
 import { checkLotOpen, getLot } from "../../../../../../../lib/db";
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../../lib/api";
-import { OFFICE } from "../../../../../../../lib/roles";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../../lib/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +18,7 @@ async function checkLot(id) {
 // Antes do envio: confere o lote e diz ao painel por onde enviar
 // (blob: true = direto ao Vercel Blob; false = pelo servidor, gravando no MongoDB, como no localhost sem token).
 export async function GET(request, { params }) {
-  const { denied } = await requireUser(request, OFFICE);
+  const { denied } = await requireTab(request, ["admin"]);
   if (denied) return denied;
   const { id } = await params;
   try {
@@ -33,7 +32,7 @@ export async function GET(request, { params }) {
 // Autoriza o navegador a enviar o vídeo do lote direto para o Vercel Blob (devolve um token de envio curto).
 // Depois do envio, o painel registra o vídeo no lote com POST /api/admin/lots/[id]/video.
 export async function POST(request, { params }) {
-  const { denied } = await requireUser(request, OFFICE);
+  const { denied } = await requireTab(request, ["admin"]);
   if (denied) return denied;
   if (!process.env.BLOB_READ_WRITE_TOKEN) return fail("Envio de vídeos indisponível: storage de arquivos não configurado.", 500);
 

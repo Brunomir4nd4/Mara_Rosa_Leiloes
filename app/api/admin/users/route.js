@@ -1,4 +1,4 @@
-import { fail, json, readJson, requireUser, serverError, text } from "../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError, text } from "../../../../lib/api";
 import { OFFICE, canManageRole } from "../../../../lib/roles";
 import { logEvent } from "../../../../lib/logs";
 import { createUser, listUsers } from "../../../../lib/users";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  const { denied } = await requireUser(request, OFFICE);
+  const { denied } = await requireTab(request, ["admin"], OFFICE);
   if (denied) return denied;
   try {
     return json(await listUsers());
@@ -18,7 +18,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user, denied } = await requireUser(request, OFFICE);
+  const { user, denied } = await requireTab(request, ["admin"], OFFICE);
   if (denied) return denied;
 
   const b = await readJson(request);

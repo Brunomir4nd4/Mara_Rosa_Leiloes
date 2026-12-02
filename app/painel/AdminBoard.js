@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initials } from "./AvatarEditor";
 import { isValidCpf, formatCpf } from "../../lib/cpf";
-import { ROLES, ROLE_INFO, canManageRole } from "../../lib/roles";
+import { ROLES, ROLE_INFO, TAB_LABELS, canManageRole, hasCustomTabs, tabsOf } from "../../lib/roles";
 import { lotTitle, resolutionLabel, summarize, videoUrl } from "../../lib/catalog";
 import { upload } from "@vercel/blob/client";
 import Icon from "../_ui/Icon";
 import InfraPanel from "./InfraPanel";
 import AccessPanel from "./AccessPanel";
+import TabsMatrix from "./TabsMatrix";
 import { useConfirmLeave, useUnsavedChanges } from "./unsaved";
 import { useConfirm } from "./confirm";
 
@@ -23,16 +24,19 @@ const ROLE_ICONS = {
   TI: "M4 5h16v11H4zm-2 13h20v2H2zM9 9l-2 2 2 2m6-4 2 2-2 2",
   ADMINISTRATIVO: "M6 2h9l5 5v15H6zm8 1v5h5M9 12h8M9 16h8",
   CURRAL: "M3 21V9l9-6 9 6v12h-6v-7H9v7zm2-9h14",
+  PISTA: "M13 3l8 8-3 3-8-8zM12 10l-8 8 2 2 8-8M4 21h9",
   CRIADOR: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6M17 3l2 2-2 2",
 };
 
 export default function AdminBoard({ me, lots, entries, api, push, onLotChange }) {
-  const [tab, setTab] = useState("users");
+  const office = me.role === "TI" || me.role === "ADMINISTRATIVO";
+  // Curral e Criador com a aba Admin veem só os Vídeos do catálogo
+  const [tab, setTab] = useState(office ? "users" : "videos");
   const confirmLeave = useConfirmLeave();
   // trocar de sub-aba com um usuário começado: pergunta antes de descartar
   const chooseTab = async (id) => { if (id !== tab && (await confirmLeave())) setTab(id); };
   const tabs = [
-    { id: "users", label: "Usuários" },
+    ...(office ? [{ id: "users", label: "Usuários" }, { id: "tabs", label: "Abas por usuário" }] : []),
     { id: "videos", label: "Vídeos do catálogo" },
     ...(me.role === "TI" ? [{ id: "infra", label: "Infra e logs" }, { id: "access", label: "Cadastros e acessos" }] : []), // só TI
   ];
@@ -47,7 +51,8 @@ export default function AdminBoard({ me, lots, entries, api, push, onLotChange }
           </button>
         ))}
       </div>
-      {tab === "users" && <UsersPanel me={me} api={api} push={push} />}
+      {tab === "users" && office && <UsersPanel me={me} api={api} push={push} />}
+      {tab === "tabs" && office && <TabsMatrix me={me} api={api} push={push} />}
       {tab === "videos" && <VideosPanel lots={lots} entries={entries} api={api} push={push} onLotChange={onLotChange} />}
       {tab === "infra" && me.role === "TI" && <InfraPanel api={api} push={push} />}
       {tab === "access" && me.role === "TI" && <AccessPanel api={api} push={push} />}
@@ -219,7 +224,7 @@ function UsersPanel({ me, api, push }) {
           <div key={r} className={`r-${r.toLowerCase()}`}>
             <dt>{ROLE_INFO[r].label}</dt>
             <dd>{users ? counts[r] : "–"}</dd>
-            <p>{{ TI: "Todas as abas", ADMINISTRATIVO: "Todas as abas", CURRAL: "Recinto, sem Pista e Admin", CRIADOR: "Só os próprios refugos" }[r]}</p>
+            <p>{{ TI: "Todas as abas", ADMINISTRATIVO: "Todas as abas", CURRAL: "Recinto, sem Pista e Admin", PISTA: "Vendedores de pista", CRIADOR: "Só os próprios refugos" }[r]}</p>
           </div>
         ))}
       </dl>
@@ -283,7 +288,7 @@ function UsersPanel({ me, api, push }) {
                   {u.avatar ? <img src={u.avatar} alt="" /> : initials(u.name)}
                 </span>
                 <div className="usr-main">
-                  <strong>{u.name}{isMe && <em className="usr-me">você</em>}</strong>
+                  <strong>{u.name}{isMe && <em className="usr-me">você</em>}{hasCustomTabs(u) && <em className="usr-pers" title={`Vê: ${tabsOf(u).map((t) => TAB_LABELS[t]).join(", ")}`}>Abas personalizadas</em>}</strong>
                   <span>CPF {u.cpf}{u.system ? " · conta do servidor (.env)" : ` · criado em ${fmtDate(u.createdAt)}`}</span>
                 </div>
                 <span className={`role-tag r-${u.role.toLowerCase()}`}>{ROLE_INFO[u.role].label}</span>

@@ -1,4 +1,4 @@
-import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../lib/api";
 import { canAccess, isGroupId, updateGroup } from "../../../../../../lib/chat";
 import { logEvent } from "../../../../../../lib/logs";
 import { sender } from "../../../access";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 // Sair do grupo (qualquer participante)
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request);
+  const { user, denied } = await requireTab(request, ["chat"]);
   if (denied) return denied;
   const chatId = `g|${(await params).id}`;
   try {

@@ -1,9 +1,8 @@
 import { splitRefugo } from "../../../../../../lib/db";
 import { removeLotVideo } from "../../../../../../lib/blob";
 import { AGE_LIMITS, LIMITS, REFUGO_REASONS, SEX_TYPES, label } from "../../../../../../lib/catalog";
-import { fail, json, readJson, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { STAFF } from "../../../../../../lib/roles";
 import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Separa refugo de um registro de gado normal: { quantity, reason, notes }.
 // A equipe do recinto (TI, Administrativo e Curral), com o leilão em andamento e antes da pista do lote.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle", "lots"]);
   if (denied) return denied;
 
   const { id } = await params;

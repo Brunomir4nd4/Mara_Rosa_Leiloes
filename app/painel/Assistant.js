@@ -197,7 +197,7 @@ export default function Assistant({ me, tab }) {
   }
 
   // perguntas prontas que fazem sentido para a função
-  const ONLY = { CRIADOR: ["refugos", "tema"], CURRAL: ["fluxo", "desembarque", "lote", "retirada", "refugos", "tema"] }[me.role];
+  const ONLY = { CRIADOR: ["refugos", "tema"], PISTA: ["pista", "tema"], CURRAL: ["fluxo", "desembarque", "lote", "retirada", "refugos", "tema"] }[me.role];
   const quick = ONLY ? QUICK_QUESTIONS.filter((x) => ONLY.includes(x.id)) : QUICK_QUESTIONS;
   const first = me.system ? "" : `, ${me.name.split(" ")[0]}`;
   const empty = messages.length === 0;

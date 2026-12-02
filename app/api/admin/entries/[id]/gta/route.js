@@ -1,9 +1,8 @@
 import { checkEntryOpen, clearEntryGtaFile, getEntry, setEntryGtaFile } from "../../../../../../lib/db";
 import { removeMediaFile } from "../../../../../../lib/files";
 import { receiveGtaFile } from "../../../../../../lib/gta";
-import { fail, json, requireUser, serverError } from "../../../../../../lib/api";
+import { fail, json, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
-import { STAFF } from "../../../../../../lib/roles";
 import { entryForRole } from "../../../../../../lib/refugo-destino";
 
 export const runtime = "nodejs";
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // Anexo da GTA do desembarque (opcional): envia ou troca (POST) e remove (DELETE). Equipe do recinto.
 export async function POST(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle"]);
   if (denied) return denied;
 
   const { id } = await params;
@@ -46,7 +45,7 @@ export async function POST(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const { user, denied } = await requireUser(request, STAFF);
+  const { user, denied } = await requireTab(request, ["cattle"]);
   if (denied) return denied;
 
   const { id } = await params;

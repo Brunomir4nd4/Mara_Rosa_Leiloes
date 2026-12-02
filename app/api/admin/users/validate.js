@@ -16,7 +16,7 @@ export function passwordError(password) {
 }
 
 export function roleError(role) {
-  return ROLES.includes(role) ? null : "Escolha a função: TI, Administrativo ou Curral.";
+  return ROLES.includes(role) ? null : "Escolha a função: TI, Administrativo, Curral, Pista ou Criador.";
 }
 
 export function cpfError(cpf) {
