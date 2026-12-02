@@ -35,12 +35,14 @@ try {
 
   // fazendas
   let farmCount = 0;
+  let semCriador = 0;
   for (const f of old.farms ?? []) {
     const exists = await farms.findOne({ farmName: f.farmName }, { collation: { locale: "pt", strength: 1 } });
     if (exists) continue;
     const { id, ...rest } = f;
     await farms.insertOne({ ...rest, createdAt: new Date(f.createdAt ?? Date.now()) });
     farmCount++;
+    if (!rest.criadorId) semCriador++;
   }
 
   // desembarques (guarda o mapa id antigo -> id novo para refazer os vínculos)
@@ -70,6 +72,8 @@ try {
   if (total) await settings.updateOne({ _id: "leilao" }, { $max: { totalLots: Math.max(total, 40) } }, { upsert: true });
 
   console.log(`Importado: ${farmCount} fazendas, ${idMap.size} desembarques, ${lotCount} lotes.`);
+  // toda fazenda precisa de um Criador: as importadas sem ele aparecem marcadas na aba Fazenda
+  if (semCriador) console.warn(`Atenção: ${semCriador} fazenda(s) importada(s) sem Criador. Defina o Criador de cada uma na aba Fazenda.`);
 } finally {
   await client.close();
 }

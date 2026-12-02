@@ -65,7 +65,12 @@ export default function PainelPage() {
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState(null); // usuário logado e abas que a função dele vê
   const [refugos, setRefugos] = useState([]);
-  const [criadores, setCriadores] = useState([]);
+  const [criadores, setCriadores] = useState(null); // null = ainda não carregou
+  const [criadoresErro, setCriadoresErro] = useState(false);
+  // falha ao carregar ≠ nenhum criador: o formulário da fazenda mostra "Tentar de novo"
+  const loadCriadores = () => api("/api/admin/criadores")
+    .then((c) => { setCriadores(c); setCriadoresErro(false); })
+    .catch(() => setCriadoresErro(true));
   const [auctions, setAuctions] = useState([]); // leilões (em andamento e finalizados)
   const [auctionId, setAuctionId] = useState(null); // leilão escolhido: Desembarque, Lotes, Pista e Retirada são dele
   const [auctionLoading, setAuctionLoading] = useState(false);
@@ -157,8 +162,9 @@ export default function PainelPage() {
         setRefugos(await api("/api/refugos"));
         return;
       }
-      const [f, cr, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/criadores"), api("/api/admin/auctions")]);
-      setFarms(f); setCriadores(cr); setAuctions(au.auctions);
+      loadCriadores();
+      const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
+      setFarms(f); setAuctions(au.auctions);
       // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
       let saved = null;
       try { saved = localStorage.getItem("painel:leilao"); } catch {}
@@ -412,10 +418,10 @@ export default function PainelPage() {
 
   // aba Refugos: recarrega ao abrir (anexos e vínculos podem ter mudado em outra aba)
   useEffect(() => {
-    if (active === "farm" && me && me.role !== "CRIADOR") { api("/api/admin/criadores").then(setCriadores).catch(() => {}); return; }
+    if ((active === "farm" || active === "cattle") && me && me.role !== "CRIADOR") { loadCriadores(); return; }
     if (active !== "refugos" || !me) return;
     api("/api/refugos").then(setRefugos).catch(() => {});
-    if (me.role !== "CRIADOR") api("/api/admin/criadores").then(setCriadores).catch(() => {});
+    if (me.role !== "CRIADOR") loadCriadores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, me]);
 
@@ -437,10 +443,10 @@ export default function PainelPage() {
       const { farm: updated, changed } = await api(`/api/admin/farms/${farm.id}/criador`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criadorId }) });
       setFarms((l) => l.map((x) => (x.id === updated.id ? updated : x)));
       if (changed && auctionId) api(`/api/admin/entries?auction=${auctionId}`).then(setEntries).catch(() => {});
-      push(criadorId
-        ? { title: "Criador definido", message: `${updated.farmName} agora é de ${updated.criadorName}.${changed ? ` ${changed === 1 ? "1 refugo dos leilões em andamento passou" : `${changed} refugos dos leilões em andamento passaram`} para ele.` : ""}` }
-        : { type: "info", title: "Criador removido", message: `${updated.farmName} ficou sem criador. Os refugos dela nos leilões em andamento ficaram sem dono (só a equipe vê).` });
+      push({ title: "Criador definido", message: `${updated.farmName} agora é de ${updated.criadorName}.${changed ? ` ${changed === 1 ? "1 refugo dos leilões em andamento passou" : `${changed} refugos dos leilões em andamento passaram`} para ele.` : ""}` });
     } catch (e) {
+      // o criador pode ter sido desativado em outra tela: atualiza a lista
+      loadCriadores();
       push({ type: "error", title: "Não foi possível definir o criador", message: e.message });
     }
   }
@@ -481,7 +487,7 @@ export default function PainelPage() {
           <AuctionBar auctions={auctions} current={auction} onChoose={chooseAuction} onSave={saveAuction} onRefresh={reloadAuctions}
             canManage={me.role === "TI" || me.role === "ADMINISTRATIVO"} busy={auctionLoading} push={push} tab={active} />
         )}
-        {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} />}
+        {!loading && me && (active === "farm" || active === "cattle") && <Kpis tab={active} farms={farms} entries={entries} criadores={criadores} />}
         {loadError && (
           <div className="vbox" role="alert">
             <span className="vbox-ico" aria-hidden="true">!</span>
@@ -492,9 +498,9 @@ export default function PainelPage() {
           <div className="skel" aria-busy="true" aria-label="Carregando"><i /><i /><i /></div>
         ) : (
           <>
-            {active === "farm" && <FarmForm records={farms} criadores={criadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} onEdit={editFarm} />}
+            {active === "farm" && <FarmForm records={farms} criadores={criadores} criadoresErro={criadoresErro} onRetryCriadores={loadCriadores} onAdd={addFarm} onCriadorChange={changeFarmCriador} onEdit={editFarm} />}
             {/* key = leilão: ao trocar de leilão (já confirmado), os formulários começam vazios no leilão novo */}
-            {active === "cattle" && <CattleForm key={auctionId} records={entries} farms={farms} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} api={api} onSplitRefugo={splitRefugo} />}
+            {active === "cattle" && <CattleForm key={auctionId} records={entries} farms={farms} criadores={criadores} lots={lots} onAdd={addEntry} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} api={api} onSplitRefugo={splitRefugo} />}
             {active === "lots" && (
               <LotsBoard key={auctionId} lots={lots} entries={entries} farms={farms} total={capacity.total} max={capacity.max}
                 onLink={linkLot} onUnlink={unlinkLot} onResize={resizeLots} onEntryChange={updateEntry} locked={auction?.status === "FINALIZADO"} onMove={moveLot} api={api} onSplitRefugo={splitRefugo}
