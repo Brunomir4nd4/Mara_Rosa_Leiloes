@@ -25,7 +25,7 @@ import { ConfirmContext, useConfirmHost } from "./confirm";
 import { forgetTrucks } from "./trucks";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl, channelLabel } from "../../lib/pista";
-import { DATA_TABS, canListCriadores, seesFullData } from "../../lib/roles";
+import { DATA_TABS, OFFICE, canListCriadores } from "../../lib/roles";
 
 const SECTIONS = [
   { id: "farm", label: "Fazenda", title: "Cadastro da fazenda", sub: "Dados do titular e da propriedade." },
@@ -68,6 +68,9 @@ export default function PainelPage() {
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState(null); // usuário logado e abas que ele vê (padrão da função ou escolhidas pelo administrador)
+  const meRef = useRef(null); // o mesmo, para a conferência das abas (foco e visibilidade chegam juntos)
+  meRef.current = me;
+  const tabsCheck = useRef(null); // conferência das abas em andamento
   const [refugos, setRefugos] = useState([]);
   const [criadores, setCriadores] = useState(null); // null = ainda não carregou
   const [criadoresErro, setCriadoresErro] = useState(false);
@@ -100,13 +103,22 @@ export default function PainelPage() {
   }
   // Abas mudadas pelo administrador valem na hora: confere ao trocar de aba e ao voltar para a janela.
   // Aba tirada some do menu (e a aberta volta para a primeira); aba nova aparece.
-  async function refreshTabs() {
-    const u = await api("/api/auth/me").catch(() => null);
-    if (!u || !me || u.tabs.join() === me.tabs.join()) return;
-    setMe((m) => ({ ...m, tabs: u.tabs }));
-    // passou a usar os dados do leilão, ou mudou entre a visão reduzida (só Pista/Admin) e a completa: recarrega
-    if (usesData(u) && (!usesData(me) || seesFullData(u) !== seesFullData(me))) loadData(u).catch(() => {});
-    push({ type: "info", title: "Suas abas mudaram", message: "O administrador mudou as abas que você pode ver." });
+  // Qualquer mudança (abas ou função) recarrega os dados: cada aba muda o que o servidor manda
+  // (ex.: a Pista traz os valores; a Retirada, as retiradas; Fazenda/Desembarque/Lotes, os dados completos).
+  function refreshTabs() {
+    if (tabsCheck.current) return tabsCheck.current; // uma conferência por vez
+    tabsCheck.current = (async () => {
+      const u = await api("/api/auth/me").catch(() => null);
+      const cur = meRef.current;
+      if (!u || !cur || (u.tabs.join() === cur.tabs.join() && u.role === cur.role)) return;
+      const next = { ...cur, tabs: u.tabs, role: u.role };
+      meRef.current = next;
+      setMe(next);
+      if (!usesData(next)) { setFarms([]); setEntries([]); setLots([]); setPickups([]); }
+      loadData(next).catch(() => {});
+      push({ type: "info", title: "Suas abas mudaram", message: "O administrador mudou as abas que você pode ver." });
+    })().finally(() => { tabsCheck.current = null; });
+    return tabsCheck.current;
   }
   useEffect(() => {
     if (!me) return;
@@ -186,7 +198,7 @@ export default function PainelPage() {
       return;
     }
     if (canListCriadores(u)) loadCriadores();
-    if (u.tabs.includes("pista") && u.role !== "PISTA") api("/api/admin/sellers").then(setSellers).catch(() => {});
+    if (u.tabs.includes("pista") && OFFICE.includes(u.role)) api("/api/admin/sellers").then(setSellers).catch(() => {});
     const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
     setFarms(f); setAuctions(au.auctions);
     // volta ao leilão que a pessoa estava vendo (se ainda existir); senão o em andamento
@@ -404,7 +416,7 @@ export default function PainelPage() {
   async function setSale(lot, sellerId, channel) {
     try {
       const updated = await api(`/api/admin/lots/${lot.id}/pista`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ saleOnly: true, sellerId, channel }),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ saleOnly: true, sellerId, channel, expectedSellerId: lot.pista?.seller?.id ?? null }),
       });
       setLots((l) => l.map((x) => (x.id === updated.id ? updated : x)));
       const p = updated.pista;
@@ -597,6 +609,9 @@ export default function PainelPage() {
             {active === "pista" && can("pista") && (
               me.role === "PISTA" ? (
                 <SellerQueue key={auctionId} me={me} lots={lots} entries={entries} onClaim={claimSale} locked={auction?.status === "FINALIZADO"} />
+              ) : !OFFICE.includes(me.role) ? (
+                <PistaBoard key={auctionId} lots={lots} entries={entries} onSave={savePista} goToLotes={() => goTo("lots")} auctionId={auctionId}
+                  locked={auction?.status === "FINALIZADO"} />
               ) : (
                 <>
                   <div className="pv-switch" role="tablist" aria-label="Visão da Pista">

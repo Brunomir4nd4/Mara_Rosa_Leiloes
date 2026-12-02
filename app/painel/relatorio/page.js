@@ -6,7 +6,6 @@ import Icon from "../../_ui/Icon";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "../../../lib/auth";
-import { OFFICE } from "../../../lib/roles";
 import { SESSION_COOKIE } from "../../../lib/session";
 
 // Relatório de pista (pós-leilão). Fica em /painel/*, então só abre com login (middleware).
@@ -27,7 +26,7 @@ export default async function RelatorioPage({ searchParams }) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getSessionUser(token);
   if (!user) redirect("/api/auth/logout?next=/painel/relatorio");
-  if (!OFFICE.includes(user.role)) redirect("/painel"); // Curral não vê valores da pista
+  if (!user.tabs.includes("pista")) redirect("/painel"); // sem a aba Pista: não vê os valores da pista
 
   // relatório de um leilão (?auction=id; sem: o leilão em andamento)
   const aParam = String((await searchParams)?.auction ?? "");

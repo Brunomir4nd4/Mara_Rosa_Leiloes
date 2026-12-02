@@ -7,12 +7,12 @@ import { ALL_TABS, EXTERNAL_ROLES, ROLES, ROLE_INFO, SENSITIVE_TABS, TAB_LABELS,
 
 // O que a aba abre para quem é de fora do escritório (Criador e Pista): aviso antes de salvar
 const EXPOSES = {
-  farm: "o cadastro de todas as fazendas, com titular, CPF, telefone e CNPJ",
-  cattle: "todo o desembarque, com titulares, GTAs, anexos e os refugos (motivo e observação) de todos os Criadores",
-  lots: "todos os lotes e registros, com titulares, anexos e os refugos de todos os Criadores",
-  pista: "o valor e o comprador de todos os lotes",
-  pickup: "as retiradas, com compradores, titulares e GTAs de todas as fazendas",
-  vendas: "o relatório de vendas, com valores e compradores",
+  farm: "ver e alterar o cadastro de todas as fazendas (titular, CPF, telefone, CNPJ e o Criador de cada uma)",
+  cattle: "ver e registrar todo o desembarque, com titulares, GTAs, anexos e os refugos (motivo e observação) de todos os Criadores",
+  lots: "ver e alterar todos os lotes e registros, com titulares, anexos e os refugos de todos os Criadores",
+  pista: "ver o valor e o comprador de todos os lotes e registrar o resultado da pista",
+  pickup: "ver e registrar as retiradas, com compradores, titulares e GTAs de todas as fazendas",
+  vendas: "ver o relatório de vendas, com os valores e compradores de todos os lotes",
 };
 
 // Admin › Abas por usuário: quadro com os usuários nas linhas e as abas nas colunas.
@@ -53,7 +53,7 @@ export default function TabsMatrix({ me, api, push }) {
     if (adding && EXTERNAL_ROLES.includes(u.role) && SENSITIVE_TABS.includes(t) && !ROLE_INFO[u.role].tabs.includes(t)) {
       const ok = await confirm({
         title: `Dar a aba ${TAB_LABELS[t]} a ${u.name}?`,
-        message: `${ROLE_INFO[u.role].label} é de fora do escritório. Com esta aba, ${u.name} passa a ver ${EXPOSES[t]}.`,
+        message: `${ROLE_INFO[u.role].label} é de fora do escritório. Com esta aba, ${u.name} passa a ${EXPOSES[t]}.`,
         confirmLabel: "Dar a aba",
         tone: "warn",
       });

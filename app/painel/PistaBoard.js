@@ -186,7 +186,7 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
         {form.status === "ARREMATADO" && (
           <p className="seg-hint ring-channel">
             {initial.seller
-              ? <>Vendedor: <b>{initial.seller.name}</b>{initial.channel ? ` · ${channelLabel(initial.channel)}` : ""}. Para corrigir, use a aba “Fila dos vendedores”.</>
+              ? <>Vendedor: <b>{initial.seller.name}</b>{initial.channel ? ` · ${channelLabel(initial.channel)}` : ""}. O escritório corrige na “Fila dos vendedores”.</>
               : "Ao salvar como Arrematado, o lote vai para a “Fila dos vendedores”, onde o vendedor registra o nome e o canal."}
           </p>
         )}

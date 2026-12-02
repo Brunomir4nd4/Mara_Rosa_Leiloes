@@ -3,6 +3,7 @@ import { CHANNELS, channelLabel, normalizePista, validatePista } from "../../../
 import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { listSellers } from "../../../../../../lib/users";
+import { OFFICE } from "../../../../../../lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,12 @@ export async function PUT(request, { params }) {
     }
   }
 
-  // Escritório na "Fila dos vendedores": só vendedor e canal (sellerId null = sem vendedor)
+  // vendedor e canal: só TI e Administrativo definem ou corrigem (Curral ou Criador com a aba Pista registram só o resultado)
+  const office = OFFICE.includes(user.role);
+  if (!office && (b.saleOnly === true || "sellerId" in b || "channel" in b)) return fail("Só TI e Administrativo definem o vendedor e o canal do lote.", 403);
+
+  // Escritório na "Fila dos vendedores": só vendedor e canal (sellerId null = sem vendedor).
+  // expectedSellerId: o vendedor que a tela mostrava; se mudou nesse meio-tempo (ex.: o vendedor acabou de registrar), 409.
   if (b.saleOnly === true) {
     try {
       let seller = null;
@@ -42,7 +48,8 @@ export async function PUT(request, { params }) {
         seller = (await listSellers()).find((s) => s.id === String(b.sellerId));
         if (!seller) return fail("Vendedor não encontrado ou desativado.", 400);
       }
-      const lot = await setLotSale(id, seller, b.channel ?? null);
+      const expected = "expectedSellerId" in b ? (b.expectedSellerId ? String(b.expectedSellerId) : null) : undefined;
+      const lot = await setLotSale(id, seller, b.channel ?? null, expected);
       await logEvent({
         type: "pista.seller", request, user,
         message: `${user.name} definiu o vendedor do lote ${lot.lot}: ${seller?.name ?? "sem vendedor"}${lot.pista.channel ? ` (${channelLabel(lot.pista.channel)})` : ""}`,

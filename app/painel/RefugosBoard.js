@@ -5,6 +5,7 @@ import Icon from "../_ui/Icon";
 import MediaGallery from "./MediaGallery";
 import RefugoDestino from "./RefugoDestino";
 import { destinoOf } from "../../lib/refugo-destino";
+import { STAFF } from "../../lib/roles";
 import { CountUp } from "./Kpis";
 import { categoryLabel, categoryOf, label } from "../../lib/catalog";
 
@@ -18,7 +19,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "sh
 // - Equipe (TI, Administrativo, Curral): vê todos. O Criador (dono) é FIXO: vem da fazenda informada no
 //   Desembarque (Criador cadastrado na aba Fazenda) — aqui só aparece, não é editado.
 export default function RefugosBoard({ me, refugos, api, onRefugoChange }) {
-  const isCriador = me.role === "CRIADOR";
+  const isCriador = !STAFF.includes(me.role); // fora da equipe: só os próprios refugos
   const [q, setQ] = useState("");
   const [onlyUnlinked, setOnlyUnlinked] = useState(false); // atalho do número "Sem criador"
 
