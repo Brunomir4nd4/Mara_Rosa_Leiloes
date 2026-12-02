@@ -1660,8 +1660,10 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 [data-theme="light"] .lb-stats>div,[data-theme="light"] .ps-stats>div,[data-theme="light"] .rt-stats>div,
 [data-theme="light"] .detail-card,[data-theme="light"] .board,[data-theme="light"] .ring,[data-theme="light"] .listing,
 [data-theme="light"] .rt-list,[data-theme="light"] .dash form{box-shadow:0 10px 30px -22px rgba(0,0,0,.35)}
-[data-theme="light"] .ring-lot{background:radial-gradient(400px 260px at 0% 0%,rgba(var(--y-rgb),.25),transparent 70%),#1d1d1d;color:#fff;
- --w:#fff;--mut:#b9b9b9;--s2:#262626;--ln1:#333;--txt2:#d6d6d6;--y-ink:var(--y)}
+/* Pista no tema claro: o bloco do lote acompanha o tema (claro), com o brilho da cor de destaque no canto */
+[data-theme="light"] .ring-lot{background:radial-gradient(400px 260px at 0% 0%,rgba(var(--y-rgb),.16),transparent 70%),var(--s1);color:var(--w)}
+[data-theme="light"] .ring-data>div{background:var(--s0);border-color:var(--ln1)}
+[data-theme="light"] .ring-data>div.ref dt{color:#b5530f}
 [data-theme="light"] .lt.is-free .lt-free,[data-theme="light"] .pen-free{color:#8a8a8a}
 [data-theme="light"] .toast{background:#fff;box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
 [data-theme="light"] .vbox p,[data-theme="light"] .vbox ul{color:#5a3a35}
@@ -4097,17 +4099,7 @@ html.as-full,html.as-full body{overflow:hidden}
 .dash .tbl .gta-badge:not(#_):not(#__){gap:8px;flex-wrap:nowrap}
 .dash .tbl button.gta-act:not(#_):not(#__){min-height:26px;height:26px;padding:0 8px;font-size:11.5px;box-shadow:none}
 .dash .tbl button.gta-act:not(#_):not(#__) svg{width:13px;height:13px}
-/* Pista no tema claro: o bloco do lote é escuro — todas as superfícies dentro dele (seletor de lotes, filtros,
-   item ativo, busca) usam tons escuros, sem partes brancas difíceis de ler */
-[data-theme="light"] .ring-lot{--s0:#141414;--s1:#1f1f1f;--s3:#333;--ln2:#444;--mut2:#9a9a9a;--k:#141414;color-scheme:dark}
-[data-theme="light"] .ring-lot .lp-pop{background:#232323;border-color:#383838;border-top-color:var(--y);box-shadow:0 24px 50px -16px rgba(0,0,0,.55)}
-[data-theme="light"] .ring-lot .lp-list li.act{background:#353535}
-[data-theme="light"] .ring-lot .lp-list li.cur{background:#2c2c2c}
-[data-theme="light"] .ring-lot .lp-txt strong{color:#fff}
-[data-theme="light"] .dash .ring-lot .lp-search input{background:#141414;color:#fff;border-color:#444}
-[data-theme="light"] .ring-lot .lp-f em{background:rgba(255,255,255,.12);color:#ddd}
-[data-theme="light"] .dash .pista .ring-lot .lp-f{color:#d6d6d6}
-[data-theme="light"] .dash .pista .ring-lot .lp-f.on{color:#fff}
+/* (Pista no tema claro: o bloco do lote e o seletor de lotes dentro dele usam as cores do tema claro) */
 
 /* Retirada: espaço entre o botão "Registrar retirada" e "Retiradas deste lote"; GTA com respiro */
 .rt-hist-lot{margin-top:22px}
@@ -4351,3 +4343,55 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .tm-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;color:var(--mut);font-size:13px}
 .tm-legend span{display:inline-flex;align-items:center;gap:8px}
 .tm-legend .tm-ck{width:22px;height:22px;font-size:12px;cursor:default}
+
+/* Relatório de vendas: gráfico "Por dia de leilão" (uma série; dourado escurecido = contraste ≥ 3:1 no papel) */
+.rp-chart{margin:4px 0 0;padding:10px 12px 4px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.rp-chart svg{display:block;width:100%;height:auto;max-height:300px}
+.rp-chart-bar{fill:#b88a00}
+.rp-chart-grid{stroke:var(--line);stroke-width:1}
+.rp-chart-base{stroke:#bdb8aa;stroke-width:1}
+.rp-chart-val{fill:var(--ink);font:800 14px var(--font-display),sans-serif;letter-spacing:.02em}
+.rp-chart-day{fill:var(--ink);font:700 13px var(--font-body),sans-serif}
+.rp-chart-sub{fill:var(--soft);font:500 11.5px var(--font-body),sans-serif}
+/* muitos dias: valor na vertical e data inclinada, menores */
+.rp-chart-val.sm{font-size:12px}
+.rp-chart-day.sm{font-size:11.5px}
+@media print{.rp-chart{break-inside:avoid}.rp-chart-bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Separar refugo: quem vai para o refugo (vaca ou só a cria; sexo/tipo e idade → categoria) */
+.rfs-who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;padding:0;border:0}
+.rfs-who legend{margin-bottom:8px;color:var(--w);font:800 14px var(--font-display),sans-serif;letter-spacing:.04em}
+.dash .rfs .rfs-who label{position:relative;display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border:1.5px solid var(--ln2);border-radius:10px;background:var(--s1);cursor:pointer}
+.rfs-who input{position:absolute;opacity:0;pointer-events:none}
+.rfs-who strong{color:var(--w);font:800 15px/1.2 var(--font-display),sans-serif}
+.rfs-who span{color:var(--mut);font:500 12.5px/1.35 var(--font-body),sans-serif;letter-spacing:0;text-transform:none}
+.dash .rfs .rfs-who label.on{border-color:#ff8a3d;background:rgba(255,138,61,.1)}
+.dash .rfs .rfs-who label:has(input:focus-visible){outline:3px solid var(--w);outline-offset:2px}
+.rfs-animal{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 12px}
+.rfs-cat{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:-4px 0 14px;color:var(--mut);font-size:13px}
+.rfs-cat b{color:var(--w);font:800 16px var(--font-display),sans-serif}
+.rfs-cat em{padding:1px 8px;border-radius:999px;background:rgba(255,138,61,.14);color:#ff9a52;font:700 11px var(--font-display),sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase}
+[data-theme="light"] .rfs-cat em{color:#b4520f}
+@media (max-width:520px){.rfs-who,.rfs-animal{grid-template-columns:1fr}}
+
+/* Novo leilão: aviso de que o leilão em andamento será finalizado */
+.ab-finish-note{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(var(--y-rgb),.4);background:rgba(var(--y-rgb),.1);color:var(--txt2);font-size:13.5px;line-height:1.45}
+.ab-finish-note .ico{flex:none;margin-top:2px;color:var(--y-ink)}
+.ab-finish-note b{color:var(--w)}
+
+/* Relatório: "Por comprador" e "Por fazenda vendedora" com a mesma grade de colunas (alinhadas lado a lado) */
+.rp-table.rp-pair{table-layout:fixed;width:100%}
+.rp-pair col.c-name{width:38%}
+.rp-pair col.c-lots{width:24%}
+.rp-pair col.c-heads{width:14%}
+.rp-pair col.c-total{width:24%}
+.rp-pair td{overflow-wrap:anywhere}
+
+/* Pista: valor por cabeça em cima, total do lote embaixo */
+.val-2{display:inline-flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.15}
+.val-2 b{font-weight:800;white-space:nowrap}
+.val-2 b small{margin-left:2px;font-size:.78em;font-weight:600;color:var(--mut)}
+.val-2>small{color:var(--mut);font-size:12px;white-space:nowrap}
+.rp-table tr.rp-fill td{color:transparent}
+.dash .rfs .rfs-who label.off{opacity:.55;cursor:not-allowed}

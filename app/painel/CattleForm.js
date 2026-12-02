@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BREEDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES, categoryOf, isFemale, isRefugo, label } from "../../lib/catalog";
+import { BREEDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES, categoryOf, isCalfRefugo, isFemale, isHead, isRefugo, label } from "../../lib/catalog";
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import DateTimePicker from "../_ui/DateTimePicker";
@@ -10,6 +10,7 @@ import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
 import Icon from "../_ui/Icon";
+import { TruckSuggestions, forgetTrucks, useKnownTrucks, withPlate } from "./trucks";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useUnsavedChanges } from "./unsaved";
 import { criadorPendente } from "./FarmForm";
@@ -109,6 +110,15 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
     setForm((f) => ({ ...f, [key]: value }));
     setSubmitError("");
   };
+  const trucks = useKnownTrucks();
+  // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
+  // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
+  const autoTruck = useRef({});
+  const choosePlate = (v) => {
+    const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
+    autoTruck.current = auto;
+    setForm(next);
+  };
 
   // Refugo: o Criador vem do cadastro da fazenda (amarração Fazenda → Desembarque)
   const farmDoc = farms.find((x) => x.farmName === form.farm);
@@ -142,6 +152,8 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
       const pending = refugo ? files : [];
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      autoTruck.current = { plate: maskPlate(form.plate), driver: form.driver, truckModel: form.truckModel }; // o caminhão mantido pode ser trocado por outra placa
+      forgetTrucks(); // a próxima abertura já sugere este caminhão
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
       setGtaFile(null);
@@ -187,10 +199,14 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
   const preview = form.sexType && !errors.ageMonths ? categoryOf(form.sexType, form.ageMonths) : null;
 
   const visible = records.filter((r) => filter === "ALL" || (filter === "REFUGO") === isRefugo(r));
-  const heads = records.reduce((s, r) => s + Number(r.quantity), 0);
-  const females = records.filter((r) => isFemale(r.sexType)).reduce((s, r) => s + Number(r.quantity), 0);
-  const refugoHeads = records.filter(isRefugo).reduce((s, r) => s + Number(r.quantity), 0);
-  const waiting = records.filter((r) => !lotByEntry.has(r.id)).reduce((s, r) => s + Number(r.quantity), 0);
+  // crias separadas da vaca parida ficam fora das cabeças (a vaca já foi contada) e aparecem à parte
+  const sum = (list) => list.reduce((s, r) => s + Number(r.quantity), 0);
+  const headRecs = records.filter(isHead);
+  const heads = sum(headRecs);
+  const females = sum(headRecs.filter((r) => isFemale(r.sexType)));
+  const refugoHeads = sum(headRecs.filter(isRefugo));
+  const waiting = sum(records.filter((r) => !lotByEntry.has(r.id))); // falta vincular: inclui as crias separadas
+  const calves = sum(records.filter(isCalfRefugo));
   const countKind = (k) => (k === "ALL" ? records.length : records.filter((r) => (k === "REFUGO") === isRefugo(r)).length);
   const openEntry = gallery ? records.find((r) => r.id === gallery) : null;
 
@@ -310,35 +326,36 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
               <span className="tb-sub">Fica registrado só no desembarque, para consulta futura</span>
               <div className="tb-actions">
                 {lastTruck && !form.driver && !form.plate && (
-                  <button type="button" className="linkbtn" onClick={() => setForm((f) => ({ ...f, ...lastTruck }))}>
+                  <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { ...lastTruck, plate: maskPlate(lastTruck.plate) }; setForm((f) => ({ ...f, ...lastTruck })); }}>
                     Usar o último ({lastTruck.plate})
                   </button>
                 )}
                 {(form.driver || form.truckModel || form.plate || form.gta) && (
-                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
+                  <button type="button" className="linkbtn" onClick={() => { keptTruck.current = {}; autoTruck.current = {}; setForm((f) => ({ ...f, driver: "", truckModel: "", plate: "", gta: "" })); }}>Limpar</button>
                 )}
               </div>
             </div>
             <div className="grid tb-grid">
               <div className={fieldClass("driver")}>
                 <label htmlFor="des-driver">Motorista</label>
-                <input id="des-driver" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
+                <input id="des-driver" list="des-trucks-drivers" autoComplete="off" placeholder="Nome do motorista" maxLength={80}
                   aria-invalid={show("driver") ? "true" : "false"} aria-describedby="des-driver-err"
                   value={form.driver} onChange={(e) => set("driver", e.target.value)} onBlur={() => touch("driver")} />
                 <FieldError id="des-driver-err" message={show("driver")} />
               </div>
               <div className={fieldClass("truckModel")}>
                 <label htmlFor="des-truck">Modelo do caminhão</label>
-                <input id="des-truck" autoComplete="off" placeholder="Ex.: Scania R 450" maxLength={60}
+                <input id="des-truck" list="des-trucks-models" autoComplete="off" placeholder="Ex.: Scania R 450" maxLength={60}
                   aria-invalid={show("truckModel") ? "true" : "false"} aria-describedby="des-truck-err"
                   value={form.truckModel} onChange={(e) => set("truckModel", e.target.value)} onBlur={() => touch("truckModel")} />
                 <FieldError id="des-truck-err" message={show("truckModel")} />
               </div>
               <div className={fieldClass("plate")}>
                 <label htmlFor="des-plate">Placa</label>
-                <input id="des-plate" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
+                <input id="des-plate" list="des-trucks-plates" className="plate-input" autoComplete="off" placeholder="ABC1D23" maxLength={8}
                   aria-invalid={show("plate") ? "true" : "false"} aria-describedby="des-plate-err"
-                  value={form.plate} onChange={(e) => set("plate", maskPlate(e.target.value))} onBlur={() => touch("plate")} />
+                  value={form.plate} onChange={(e) => { choosePlate(e.target.value); setSubmitError(""); }} onBlur={() => touch("plate")} />
+                <TruckSuggestions id="des-trucks" trucks={trucks} />
                 <FieldError id="des-plate-err" message={show("plate")} />
               </div>
             </div>
@@ -501,7 +518,8 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
             <div><dt>Fêmeas</dt><dd>{females}</dd></div>
             <div><dt>Machos</dt><dd>{heads - females}</dd></div>
             <div className="t-refugo"><dt>Cabeças de refugo</dt><dd>{refugoHeads}</dd></div>
-            <div><dt>Cabeças sem lote</dt><dd>{waiting}</dd></div>
+            <div><dt>Sem lote</dt><dd>{waiting}</dd></div>
+            {calves > 0 && <div className="t-refugo"><dt>Crias separadas</dt><dd>{calves}</dd></div>}
           </dl>
         </>
       )}

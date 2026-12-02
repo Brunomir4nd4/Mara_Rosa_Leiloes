@@ -6,7 +6,8 @@ import { OFFICE } from "../../../lib/roles";
 import { SESSION_COOKIE } from "../../../lib/session";
 import { STATUS_INFO, brl } from "../../../lib/pista";
 import { label } from "../../../lib/catalog";
-import { buildSales, fmtDay, parseSalesFilters } from "../../../lib/sales";
+import { buildSales, fmtDay, lotsLabel, parseSalesFilters } from "../../../lib/sales";
+import DayBars from "./DayBars";
 import ReportActions from "../relatorio/ReportActions";
 import Icon from "../../_ui/Icon";
 
@@ -15,6 +16,13 @@ export const dynamic = "force-dynamic";
 
 const TZ = "America/Sao_Paulo";
 const pad = (n) => String(n).padStart(2, "0");
+
+// linhas vazias para a tabela mais curta (Por comprador / Por fazenda) terminar junto com a outra
+function FillerRows({ n }) {
+  return Array.from({ length: Math.max(0, n) }, (_, i) => (
+    <tr key={`fill-${i}`} className="rp-fill" aria-hidden="true"><td>{"\u00a0"}</td><td /><td /><td /></tr>
+  ));
+}
 const fmt = (n) => n.toLocaleString("pt-BR");
 const pct = (n, t) => (t ? `${Math.round((n / t) * 100)}%` : "0%");
 
@@ -53,6 +61,7 @@ export default async function VendasPage({ searchParams }) {
     filters.breed && `Raça: ${label(filters.breed)}`,
   ].filter(Boolean);
   const showAll = filters.status === "TODOS";
+  const pairRows = Math.max(r.byBuyer.length, r.byFarm.length);
 
   return (
     <div className="rp">
@@ -163,16 +172,20 @@ export default async function VendasPage({ searchParams }) {
           </section>
         )}
 
+        {/* as duas tabelas lado a lado com o mesmo número de linhas: a mais curta ganha linhas vazias (terminam juntas) */}
         <section className="rp-sec rp-cols">
           <div>
             <h3>Por comprador</h3>
             {r.byBuyer.length === 0 ? <p className="rp-empty">Nenhuma venda.</p> : (
-              <table className="rp-table small">
+              <table className="rp-table small rp-pair">
+                {/* mesma grade de colunas nas duas tabelas (Por comprador e Por fazenda ficam alinhadas) */}
+                <colgroup><col className="c-name" /><col className="c-lots" /><col className="c-heads" /><col className="c-total" /></colgroup>
                 <thead><tr><th>Comprador</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byBuyer.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td>{b.lots.map(pad).join(", ")}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.auctionsInReport > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
+                  <FillerRows n={pairRows - r.byBuyer.length} />
                 </tbody>
               </table>
             )}
@@ -180,12 +193,14 @@ export default async function VendasPage({ searchParams }) {
           <div>
             <h3>Por fazenda vendedora</h3>
             {r.byFarm.length === 0 ? <p className="rp-empty">Nenhuma venda.</p> : (
-              <table className="rp-table small">
-                <thead><tr><th>Fazenda</th><th className="n">Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
+              <table className="rp-table small rp-pair">
+                <colgroup><col className="c-name" /><col className="c-lots" /><col className="c-heads" /><col className="c-total" /></colgroup>
+                <thead><tr><th>Fazenda</th><th>Lotes</th><th className="n">Cabeças</th><th className="n">Total</th></tr></thead>
                 <tbody>
                   {r.byFarm.map((b) => (
-                    <tr key={b.key}><td>{b.key}</td><td className="n">{b.lots.length}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
+                    <tr key={b.key}><td>{b.key}</td><td>{lotsLabel(b, r.auctionsInReport > 1)}</td><td className="n">{fmt(b.heads)}</td><td className="n strong">{brl(b.total)}</td></tr>
                   ))}
+                  <FillerRows n={pairRows - r.byFarm.length} />
                 </tbody>
               </table>
             )}
@@ -195,14 +210,7 @@ export default async function VendasPage({ searchParams }) {
         {r.byDay.length > 1 && (
           <section className="rp-sec">
             <h3>Por dia de leilão</h3>
-            <table className="rp-table small">
-              <thead><tr><th>Data</th><th className="n">Lotes vendidos</th><th className="n">Cabeças</th><th className="n">Total</th><th className="n">Média por cabeça</th></tr></thead>
-              <tbody>
-                {r.byDay.map((d) => (
-                  <tr key={d.key}><td>{fmtDay(d.key)}</td><td className="n">{d.lots.length}</td><td className="n">{fmt(d.heads)}</td><td className="n strong">{brl(d.total)}</td><td className="n">{d.heads ? brl(Math.round(d.total / d.heads)) : "—"}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <DayBars days={r.byDay} />
           </section>
         )}
 

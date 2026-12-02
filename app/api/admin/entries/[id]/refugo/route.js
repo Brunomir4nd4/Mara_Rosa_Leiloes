@@ -1,6 +1,6 @@
 import { splitRefugo } from "../../../../../../lib/db";
 import { removeLotVideo } from "../../../../../../lib/blob";
-import { REFUGO_REASONS, label } from "../../../../../../lib/catalog";
+import { AGE_LIMITS, LIMITS, REFUGO_REASONS, SEX_TYPES, label } from "../../../../../../lib/catalog";
 import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { entryForRole } from "../../../../../../lib/refugo-destino";
@@ -24,9 +24,18 @@ export async function POST(request, { params }) {
   const notes = (b.notes ?? "").trim();
   if (b.reason === "OUTRO" && notes.length < 3) return fail("Descreva o problema em Observações.", 400);
   if (notes.length > 500) return fail("Observações com no máximo 500 caracteres.", 400);
+  // como o animal separado é classificado (opcional; padrão = igual ao registro)
+  const sexType = b.sexType ?? null;
+  if (sexType !== null && !SEX_TYPES.includes(sexType)) return fail("Sexo / tipo inválido.", 400);
+  const ageMonths = b.ageMonths == null || b.ageMonths === "" ? null : Number(b.ageMonths);
+  if (ageMonths !== null && (!Number.isInteger(ageMonths) || ageMonths < 1 || ageMonths > LIMITS.ageMonths)) return fail(`Idade deve ser um número inteiro entre 1 e ${LIMITS.ageMonths} meses.`, 400);
+  const calfOnly = b.calfOnly === true;
+  if (calfOnly && (!["MACHO", "FEMEA / SOLTEIRA"].includes(sexType) || !ageMonths || ageMonths > AGE_LIMITS.calf)) {
+    return fail(`A cria é bezerro ou bezerra: escolha Macho ou Fêmea e a idade (até ${AGE_LIMITS.calf} meses).`, 400);
+  }
 
   try {
-    const r = await splitRefugo(id, { quantity, reason: b.reason, notes }, { id: user.id, name: user.name });
+    const r = await splitRefugo(id, { quantity, reason: b.reason, notes, sexType, ageMonths, calfOnly }, { id: user.id, name: user.name });
     // lote que ficou vazio foi desvinculado: o vídeo dele não tem mais dono
     if (r.removedLot?.video) {
       try { await removeLotVideo(r.removedLot.video); } catch (err) { console.error("Separar refugo: não foi possível apagar o vídeo do lote", r.removedLot.lot, "-", err?.message); }
@@ -34,10 +43,10 @@ export async function POST(request, { params }) {
     const from = r.refugo.separatedFrom?.lot ? ` do lote ${r.refugo.separatedFrom.lot}` : "";
     await logEvent({
       type: "entry.refugo_split", request, user,
-      message: `${user.name} separou ${quantity} cabeça(s) como refugo${from} (fazenda ${r.refugo.farm}, ${label(b.reason)})`,
+      message: `${user.name} separou ${calfOnly ? `${quantity} cria(s)` : `${quantity} cabeça(s)`} como refugo${from} (fazenda ${r.refugo.farm}, ${label(r.refugo.sexType)}, ${r.refugo.ageMonths} meses, ${label(b.reason)})`,
       meta: {
         entryId: id, refugoId: r.refugo.id, quantity, reason: b.reason, farm: r.refugo.farm,
-        lot: r.refugo.separatedFrom?.lot ?? null, lotRemoved: Boolean(r.removedLot), whole: r.all,
+        lot: r.refugo.separatedFrom?.lot ?? null, lotRemoved: Boolean(r.removedLot), whole: r.all, calfOnly, sexType: r.refugo.sexType, ageMonths: r.refugo.ageMonths,
       },
     });
     return json({ ...r, refugo: entryForRole(r.refugo, user.role), entry: entryForRole(r.entry, user.role) });

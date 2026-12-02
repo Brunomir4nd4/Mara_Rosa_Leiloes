@@ -15,7 +15,7 @@ const weekday = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { w
 const TZ = "America/Sao_Paulo";
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
 
-function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
+function AuctionForm({ initial, onCancel, onSubmit, dismissRef, willFinish = [] }) {
   const [start] = useState(() => initial ?? { name: "", date: today(), place: "", totalLots: 40 });
   const [f, setF] = useState(start);
   const [err, setErr] = useState("");
@@ -32,7 +32,8 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
     setBusy(true);
     setErr("");
     try {
-      await onSubmit({ name: f.name.trim(), date: f.date, place: f.place.trim(), ...(isNew ? { totalLots: Number(f.totalLots) } : {}) });
+      const saved = await onSubmit({ name: f.name.trim(), date: f.date, place: f.place.trim(), ...(isNew ? { totalLots: Number(f.totalLots) } : {}) });
+      if (saved === false) setBusy(false); // desistiu na confirmação
     } catch (e2) {
       setErr(e2.message);
       setBusy(false);
@@ -54,6 +55,12 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
           <input value={f.place} maxLength={120} placeholder="Ex.: Recinto Mara Rosa" onChange={(e) => setF({ ...f, place: e.target.value })} /></label>
       </div>
       {isNew && <p className="ab-hint">Os lotes deste leilão começam do 1. Os leilões anteriores continuam guardados com os lotes deles.</p>}
+      {isNew && willFinish.length > 0 && (
+        <p className="ab-finish-note" role="note">
+          <Icon name="lock" size={14} />
+          <span>Ao criar, {willFinish.length === 1 ? <>o leilão <b>{willFinish[0].name}</b> ({fmtDay(willFinish[0].date)}) é finalizado</> : <>os leilões <b>{willFinish.map((a) => a.name).join(", ")}</b> são finalizados</>} e fica{willFinish.length === 1 ? "" : "m"} só para consulta.</span>
+        </p>
+      )}
       {err && <p className="ab-err" role="alert">{err}</p>}
       <div className="ab-form-btns">
         <button type="button" className="ab-btn" onClick={onCancel}>Cancelar</button>
@@ -63,7 +70,7 @@ function AuctionForm({ initial, onCancel, onSubmit, dismissRef }) {
   );
 }
 
-export default function AuctionBar({ auctions, current, onChoose, onSave, canManage, busy, push, tab, refugosNoRecinto = 0 }) {
+export default function AuctionBar({ auctions, current, onChoose, onSave, onRefresh, canManage, busy, push, tab }) {
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null); // null | { } novo | auction (editar)
@@ -87,21 +94,35 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
 
   const manage = canManage && tab === "cattle"; // o leilão é criado e encerrado no Desembarque
 
-  async function finish() {
-    const ok = await confirm({
-      title: `Finalizar o leilão "${current.name}"?`,
-      message: "Depois de finalizado ele NÃO pode ser reaberto nem alterado: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar."
-        // refugo sem destino: depois de finalizar não dá mais para registrar (fica "no recinto" para sempre)
-        + (refugosNoRecinto ? `\n\nAtenção: ${refugosNoRecinto === 1 ? "1 refugo ainda está" : `${refugosNoRecinto} refugos ainda estão`} no recinto, sem destino. Registre na aba Refugos antes de finalizar: depois não será possível.` : ""),
-      confirmLabel: "Finalizar leilão",
-    });
-    if (!ok) return;
-    try {
-      await onSave(current.id, { status: "FINALIZADO" });
-      push({ title: "Leilão finalizado", message: `"${current.name}" foi para os finalizados e agora é só para consulta.` });
-    } catch (e) {
-      push({ type: "error", title: "Não foi possível alterar", message: e.message });
+  // Criar o próximo leilão finaliza o(s) em andamento (é o único jeito de finalizar): confirma antes, com o que
+  // fica travado e os refugos ainda sem destino (depois de finalizar, não dá mais para registrar).
+  async function createAuction(d) {
+    // lista recarregada na hora: os leilões em andamento e os refugos sem destino de agora (não os de quando a
+    // página abriu — alguém pode ter separado um refugo ou registrado um destino nesse meio-tempo)
+    const fresh = (await onRefresh?.()) ?? auctions;
+    const open = fresh.filter((a) => a.status === "ANDAMENTO").sort((a, b) => a.date.localeCompare(b.date));
+    if (open.length) {
+      const one = open.length === 1;
+      const refugos = open.reduce((t, a) => t + (a.refugosSemDestino ?? 0), 0);
+      const names = open.map((a) => `"${a.name}" (${fmtDay(a.date)})`).join(", ");
+      const ok = await confirm({
+        title: `Criar "${d.name}" e finalizar ${one ? "o leilão atual" : "os leilões em andamento"}?`,
+        message: `${one ? "O leilão" : "Os leilões"} ${names} ${one ? "será finalizado" : "serão finalizados"} e NÃO ${one ? "pode" : "podem"} ser reaberto${one ? "" : "s"} nem alterado${one ? "" : "s"}: desembarque, lotes, pista, retirada e vídeos ficam só para consulta (catálogo e relatórios).\n\nConfira se a Pista e a Retirada estão completas antes de continuar.`
+          + (refugos ? `\n\nAtenção: ${refugos === 1 ? "1 refugo ainda está" : `${refugos} refugos ainda estão`} no recinto, sem destino. Registre na aba Refugos antes: depois não será possível.` : ""),
+        confirmLabel: "Criar e finalizar",
+        tone: "warn",
+      });
+      if (!ok) return false;
     }
+    // o servidor só finaliza os leilões confirmados aqui; se os abertos mudarem nesse meio-tempo, recusa (409)
+    const saved = await onSave(null, { ...d, finish: open.map((a) => a.id) });
+    const fin = saved?.finished ?? [];
+    push({
+      title: "Leilão criado",
+      message: (fin.length ? `${fin.map((a) => `"${a.name}"`).join(", ")} ${fin.length === 1 ? "foi" : "foram"} para os finalizados. ` : "")
+        + (saved?.opened === false ? `"${d.name}" foi criado. Escolha-o na lista de leilões quando terminar o formulário.` : `"${d.name}" já está aberto. Os lotes começam do 1.`),
+    });
+    return true;
   }
 
   if (!current && !auctions.length) {
@@ -109,7 +130,7 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
       <section className="ab ab-empty">
         <div><strong>Nenhum leilão cadastrado</strong><p>{canManage ? (tab === "cattle" ? "Crie o leilão para registrar o desembarque." : "Crie o leilão na aba Desembarque.") : "Peça ao escritório (TI ou Administrativo) para criar o leilão no Desembarque."}</p></div>
         {canManage && tab === "cattle" && !form && <button type="button" className="ab-btn pri" onClick={() => setForm({})}>Criar leilão</button>}
-        {form && <AuctionForm onCancel={() => setForm(null)} onSubmit={async (d) => { await onSave(null, d); setForm(null); }} />}
+        {form && <AuctionForm onCancel={() => setForm(null)} onSubmit={async (d) => { const ok = await createAuction(d); if (ok) setForm(null); return ok; }} />}
       </section>
     );
   }
@@ -142,7 +163,6 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
             {current && !done && <button type="button" className="ab-btn icon" onClick={() => setForm(current)} title="Editar nome, data e local" aria-label="Editar leilão">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" /></svg>
             </button>}
-            {current && !done && <button type="button" className="ab-btn warn" onClick={finish}>Finalizar leilão</button>}
           </div>
         )}
       </div>
@@ -151,7 +171,7 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
         <p className="ab-lock"><Icon name="lock" size={14} /> Leilão finalizado: só para consulta. Nada pode ser alterado — os lotes, vídeos e relatórios continuam disponíveis no catálogo e na aba Vendas.</p>
       )}
       {!done && canManage && tab !== "cattle" && (
-        <p className="ab-hint-line">Para criar um novo leilão ou finalizar este, use a aba <b>Desembarque</b>.</p>
+        <p className="ab-hint-line">Para criar um novo leilão, use a aba <b>Desembarque</b>. Criar o próximo finaliza este.</p>
       )}
 
       {open && (
@@ -178,13 +198,18 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, canMan
         <div className="ab-modal" role="dialog" aria-label={form.id ? "Editar leilão" : "Novo leilão"}
           onClick={async (e) => { if (e.target === e.currentTarget && (await (dismiss.current?.() ?? true))) setForm(null); }}>
           <AuctionForm dismissRef={dismiss} initial={form.id ? { id: form.id, name: form.name, date: form.date, place: form.place ?? "" } : null}
+            willFinish={form.id ? [] : ongoing}
             onCancel={() => setForm(null)}
             onSubmit={async (d) => {
-              const saved = await onSave(form.id ?? null, d);
-              push(form.id ? { title: "Leilão atualizado" } : { title: "Leilão criado", message: saved?.opened === false
-                ? `"${d.name}" foi criado. Escolha-o na lista de leilões quando terminar o formulário.`
-                : `"${d.name}" já está aberto. Os lotes começam do 1.` });
-              setForm(null);
+              if (form.id) {
+                await onSave(form.id, d);
+                push({ title: "Leilão atualizado" });
+                setForm(null);
+                return true;
+              }
+              const ok = await createAuction(d);
+              if (ok) setForm(null);
+              return ok;
             }} />
         </div>,
         document.querySelector(".dash") ?? document.body,
