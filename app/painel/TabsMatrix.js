@@ -2,7 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Icon from "../_ui/Icon";
-import { ALL_TABS, ROLES, ROLE_INFO, TAB_LABELS, allowedTabs, canManageTabs, hasCustomTabs, tabsOf } from "../../lib/roles";
+import { useConfirm } from "./confirm";
+import { ALL_TABS, EXTERNAL_ROLES, ROLES, ROLE_INFO, SENSITIVE_TABS, TAB_LABELS, allowedTabs, canManageTabs, hasCustomTabs, tabsOf } from "../../lib/roles";
+
+// O que a aba abre para quem é de fora do escritório (Criador e Pista): aviso antes de salvar
+const EXPOSES = {
+  farm: "o cadastro de todas as fazendas, com titular, CPF, telefone e CNPJ",
+  cattle: "todo o desembarque, com titulares, GTAs, anexos e os refugos (motivo e observação) de todos os Criadores",
+  lots: "todos os lotes e registros, com titulares, anexos e os refugos de todos os Criadores",
+  pista: "o valor e o comprador de todos os lotes",
+  pickup: "as retiradas, com compradores, titulares e GTAs de todas as fazendas",
+  vendas: "o relatório de vendas, com valores e compradores",
+};
 
 // Admin › Abas por usuário: quadro com os usuários nas linhas e as abas nas colunas.
 // Cada clique salva na hora. Contorno amarelo = diferente do padrão da função.
@@ -12,6 +23,7 @@ export default function TabsMatrix({ me, api, push }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(null); // id do usuário sendo salvo
   const [filter, setFilter] = useState("ALL");
+  const confirm = useConfirm();
 
   useEffect(() => {
     api("/api/admin/users").then(setUsers).catch((e) => setError(e.message));
@@ -32,10 +44,21 @@ export default function TabsMatrix({ me, api, push }) {
     }
   }
 
-  function toggle(u, t) {
+  async function toggle(u, t) {
     const cur = tabsOf(u);
-    const next = cur.includes(t) ? cur.filter((x) => x !== t) : ALL_TABS.filter((x) => x === t || cur.includes(x));
+    const adding = !cur.includes(t);
+    const next = adding ? ALL_TABS.filter((x) => x === t || cur.includes(x)) : cur.filter((x) => x !== t);
     if (!next.length) return;
+    // Criador e Pista são de fora do escritório: dar uma aba com dados de todas as fazendas pede confirmação
+    if (adding && EXTERNAL_ROLES.includes(u.role) && SENSITIVE_TABS.includes(t) && !ROLE_INFO[u.role].tabs.includes(t)) {
+      const ok = await confirm({
+        title: `Dar a aba ${TAB_LABELS[t]} a ${u.name}?`,
+        message: `${ROLE_INFO[u.role].label} é de fora do escritório. Com esta aba, ${u.name} passa a ver ${EXPOSES[t]}.`,
+        confirmLabel: "Dar a aba",
+        tone: "warn",
+      });
+      if (!ok) return;
+    }
     save(u, next);
   }
 

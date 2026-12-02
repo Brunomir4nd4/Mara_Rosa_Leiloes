@@ -2,7 +2,7 @@ import { linkLot, listLots, resolveAuction } from "../../../../lib/db";
 import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
 import { DATA_TABS } from "../../../../lib/roles";
-import { lotForUser } from "../../../../lib/visibility";
+import { lotsForUser } from "../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +12,10 @@ export async function GET(request) {
   const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
-    // Curral: só o que a Retirada usa (sem valores, propostas e pedido do dono)
+    // sem a aba Pista: sem valores, propostas e pedido do dono; só Pista e/ou Admin: sem os lotes de refugo
     // lotes do leilão escolhido na tela (?auction=id; sem: o leilão em andamento)
     const auction = await resolveAuction(auctionParam(request));
-    return json((await listLots(auction._id.toString())).map((l) => lotForUser(l, user)));
+    return json(lotsForUser(await listLots(auction._id.toString()), user));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

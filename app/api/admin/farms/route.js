@@ -3,15 +3,17 @@ import { farmInput } from "./shared";
 import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
 import { DATA_TABS } from "../../../../lib/roles";
+import { farmsForUser } from "../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
 
 export async function GET(request) {
-  const { denied } = await requireTab(request, DATA_TABS);
+  const { user, denied } = await requireTab(request, DATA_TABS);
   if (denied) return denied;
   try {
-    return json(await listFarms());
+    // só Pista e/ou Admin (vídeos): só o nome da fazenda (sem titular, CPF, telefone e CNPJ)
+    return json(farmsForUser(await listFarms(), user));
   } catch (e) {
     return serverError(e);
   }

@@ -3,7 +3,7 @@ import { BREEDS, ENTRY_KINDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES } fro
 import { fail, json, readJson, requireTab, serverError } from "../../../../lib/api";
 import { logEvent } from "../../../../lib/logs";
 import { DATA_TABS } from "../../../../lib/roles";
-import { entryForRole } from "../../../../lib/refugo-destino";
+import { entriesForUser } from "../../../../lib/visibility";
 import { arrivalError } from "../../../../lib/datetime";
 import { gtaError, normalizeGta, normalizeTransport, transportErrors } from "../../../../lib/transport";
 
@@ -18,8 +18,9 @@ export async function GET(request) {
   try {
     const auction = await resolveAuction(auctionParam(request));
     const list = await listEntries(auction._id.toString());
-    // venda de refugo (valor e comprador) só para TI e Administrativo
-    return json(list.map((e) => entryForRole(e, user.role)));
+    // venda de refugo (valor e comprador) só para TI e Administrativo;
+    // só Pista e/ou Admin (vídeos): a composição dos lotes, sem dados pessoais, GTA, anexos nem refugos
+    return json(entriesForUser(list, user));
   } catch (e) {
     if (e.status) return fail(e.message, e.status);
     return serverError(e);

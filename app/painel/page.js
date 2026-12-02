@@ -24,7 +24,7 @@ import { UnsavedContext, useUnsavedGuard } from "./unsaved";
 import { ConfirmContext, useConfirmHost } from "./confirm";
 import { categoryLabel, categoryOf, lotTitle, summarize } from "../../lib/catalog";
 import { STATUS_INFO, brl, channelLabel } from "../../lib/pista";
-import { DATA_TABS } from "../../lib/roles";
+import { DATA_TABS, canListCriadores, seesFullData } from "../../lib/roles";
 
 const SECTIONS = [
   { id: "farm", label: "Fazenda", title: "Cadastro da fazenda", sub: "Dados do titular e da propriedade." },
@@ -103,7 +103,8 @@ export default function PainelPage() {
     const u = await api("/api/auth/me").catch(() => null);
     if (!u || !me || u.tabs.join() === me.tabs.join()) return;
     setMe((m) => ({ ...m, tabs: u.tabs }));
-    if (!usesData(me) && usesData(u)) loadData(u).catch(() => {});
+    // passou a usar os dados do leilão, ou mudou entre a visão reduzida (só Pista/Admin) e a completa: recarrega
+    if (usesData(u) && (!usesData(me) || seesFullData(u) !== seesFullData(me))) loadData(u).catch(() => {});
     push({ type: "info", title: "Suas abas mudaram", message: "O administrador mudou as abas que você pode ver." });
   }
   useEffect(() => {
@@ -183,7 +184,7 @@ export default function PainelPage() {
       if (u.tabs.includes("refugos")) setRefugos(await api("/api/refugos"));
       return;
     }
-    loadCriadores();
+    if (canListCriadores(u)) loadCriadores();
     if (u.tabs.includes("pista") && u.role !== "PISTA") api("/api/admin/sellers").then(setSellers).catch(() => {});
     const [f, au] = await Promise.all([api("/api/admin/farms"), api("/api/admin/auctions")]);
     setFarms(f); setAuctions(au.auctions);
@@ -485,10 +486,10 @@ export default function PainelPage() {
 
   // aba Refugos: recarrega ao abrir (anexos e vínculos podem ter mudado em outra aba)
   useEffect(() => {
-    if ((active === "farm" || active === "cattle") && usesData(me)) { loadCriadores(); return; }
+    if ((active === "farm" || active === "cattle") && canListCriadores(me)) { loadCriadores(); return; }
     if (active !== "refugos" || !me) return;
     api("/api/refugos").then(setRefugos).catch(() => {});
-    if (usesData(me)) loadCriadores();
+    if (canListCriadores(me)) loadCriadores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, me]);
 
