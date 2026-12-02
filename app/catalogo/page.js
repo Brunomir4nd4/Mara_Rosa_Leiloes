@@ -19,15 +19,19 @@ export default async function CatalogPage({ searchParams }) {
     const asked = String((await searchParams)?.leilao ?? "");
     const def = (await defaultAuctionId())?.toString();
     const current = auctions.find((a) => a.id === asked) ?? auctions.find((a) => a.id === def) ?? auctions[0] ?? null;
-    const [entries, publicLots, statuses] = await Promise.all([
-      listEntries(current?.id), current ? listPublicLots(current.id) : [], current ? listPublicLotStatus(current.id) : [],
-    ]);
-    // refugos (animais com problema) não aparecem para o público
-    const entriesById = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
+    // sem leilão: nada (listEntries sem id traria o desembarque de todos os leilões)
+    const [entries, publicLots, statuses] = current
+      ? await Promise.all([listEntries(current.id), listPublicLots(current.id), listPublicLotStatus(current.id)])
+      : [[], [], []];
+    // sem campos internos de refugo (motivo) no que vai para o navegador
+    const strip = ({ refugo, reasons, mediaCount, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) });
+    const normal = new Map(entries.filter((e) => e.kind !== "REFUGO").map((e) => [e.id, e]));
+    // lote de refugo do quadro: todos veem, com a etiqueta Refugo e sem fazenda, motivo, fotos, vídeo ou destino.
+    // Entram os refugos do lote ainda no recinto, inclusive os separados de outro lote e vinculados a ele;
+    // o separado que não está em lote de refugo (12A, 12B…) fica só na aba Refugos.
+    const loose = new Map(entries.filter((e) => e.kind === "REFUGO" && !e.destino).map((e) => [e.id, e]));
     const lots = publicLots
-      .map((l) => toPublicLot(l, entriesById))
-      // sem campos internos de refugo no que vai para o navegador do cliente
-      .map(({ refugo, reasons, ...l }) => ({ ...l, entries: (l.entries ?? []).map(({ refugo: _r, reason, ...e }) => e) }))
+      .map((l) => (l.kind === "REFUGO" ? { ...strip(toPublicLot(l, loose)), farm: null, video: null, refugo: true } : strip(toPublicLot(l, normal))))
       .filter((l) => l.quantity > 0);
     return <Catalog key={current?.id ?? "none"} lots={lots} auctions={auctions} current={current} viewer={viewer} statuses={statuses} />;
   } catch (e) {
