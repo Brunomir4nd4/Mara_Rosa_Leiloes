@@ -33,11 +33,13 @@ const lotTotal = (cents, qty) => (cents && qty ? `Total do lote: ${brl(cents)} (
 
 // No leilão o valor é falado por cabeça: o campo recebe o valor por cabeça e guarda o total do lote
 // (por cabeça × cabeças), que é o que relatórios e retirada usam. Sem cabeças no lote, recebe o total.
-function PerHeadMoney({ id, total, q, onChange, invalid, describedBy }) {
+// saved = total gravado no banco: se a pessoa redigita o mesmo valor por cabeça que aparece na tela (arredondado),
+// o total original fica (um lote antigo de 3 cabeças com R$ 1.000.000,00 não vira R$ 999.999,99)
+function PerHeadMoney({ id, total, saved, q, onChange, invalid, describedBy }) {
   if (!q) return <MoneyInput id={id} value={total} onChange={onChange} invalid={invalid} describedBy={describedBy} />;
   return (
     <MoneyInput id={id} value={total == null ? null : Math.round(total / q)} invalid={invalid} describedBy={describedBy}
-      onChange={(v) => onChange(v == null ? null : v * q)} />
+      onChange={(v) => onChange(v == null ? null : saved != null && v === Math.round(saved / q) ? saved : v * q)} />
   );
 }
 
@@ -131,7 +133,7 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
           {form.status === "ARREMATADO" && (
             <>
               <Field id="ps-value" label={q ? "Valor por cabeça (arremate)" : "Valor do lote (arremate)"} error={errors.value} help={lotTotal(form.value, q)}>
-                <PerHeadMoney id="ps-value" total={form.value} q={q} onChange={(v) => set("value", v)} invalid={!!errors.value} describedBy="ps-value-err" />
+                <PerHeadMoney id="ps-value" total={form.value} saved={lot.pista?.value} q={q} onChange={(v) => set("value", v)} invalid={!!errors.value} describedBy="ps-value-err" />
               </Field>
               <Field id="ps-buyer" label="Comprador" error={errors.buyer}>
                 <input id="ps-buyer" autoComplete="off" placeholder="Nome do comprador" maxLength={120} value={form.buyer}
@@ -147,7 +149,7 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
                   aria-invalid={errors.term ? "true" : "false"} aria-describedby="ps-term-err" onChange={(e) => set("term", e.target.value)} />
               </Field>
               <Field id="ps-ownerAsk" label={q ? "Valor por cabeça que o dono queria (opcional)" : "Valor que o dono queria (opcional)"} error={errors.ownerAsk} help={lotTotal(form.ownerAsk, q)}>
-                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
               </Field>
             </>
           )}
@@ -156,11 +158,11 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
             <>
               <Field id="ps-proposal" label={`Maior proposta${q ? " por cabeça" : ""}${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
                 error={errors.proposal} help={lotTotal(form.proposal, q)}>
-                <PerHeadMoney id="ps-proposal" total={form.proposal} q={q} onChange={(v) => set("proposal", v)} invalid={!!errors.proposal} describedBy="ps-proposal-err" />
+                <PerHeadMoney id="ps-proposal" total={form.proposal} saved={lot.pista?.proposal} q={q} onChange={(v) => set("proposal", v)} invalid={!!errors.proposal} describedBy="ps-proposal-err" />
               </Field>
               <Field id="ps-ownerAsk" label={`Valor${q ? " por cabeça" : ""} que o dono queria${form.status === "NAO_ARREMATADO" ? " (opcional)" : ""}`}
                 error={errors.ownerAsk} help={lotTotal(form.ownerAsk, q)}>
-                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+                <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
               </Field>
               {gap && (
                 <div className="ps-gap wide" aria-live="polite">
@@ -175,7 +177,7 @@ function RingConsole({ lot, summary, entryRows, rows, index, onSave, onNavigate,
           {form.status === "AGUARDANDO" && (
             <Field id="ps-ownerAsk" label={q ? "Valor por cabeça que o dono quer (opcional)" : "Valor que o dono quer (opcional)"} error={errors.ownerAsk}
               help={form.ownerAsk ? lotTotal(form.ownerAsk, q) : "Se o dono já informou o valor mínimo, anote aqui antes do lote entrar."} wide>
-              <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
+              <PerHeadMoney id="ps-ownerAsk" total={form.ownerAsk} saved={lot.pista?.ownerAsk} q={q} onChange={(v) => set("ownerAsk", v)} invalid={!!errors.ownerAsk} describedBy="ps-ownerAsk-err" />
             </Field>
           )}
         </div>

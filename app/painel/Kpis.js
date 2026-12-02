@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { criadorPendente } from "./FarmForm";
+import { isCalfRefugo, isHead } from "../../lib/catalog";
 
 // Número que "sobe" até o valor ao aparecer (respeita quem prefere menos movimento)
 export function CountUp({ value, ms = 900 }) {
@@ -27,7 +28,9 @@ export function CountUp({ value, ms = 900 }) {
 
 // Resumo no topo das abas Fazenda e Desembarque
 export default function Kpis({ tab, farms, entries, criadores }) {
-  const heads = (list) => list.reduce((t, e) => t + (Number(e.quantity) || 0), 0);
+  // crias separadas da vaca parida não são cabeças desembarcadas (a vaca já foi contada)
+  const heads = (list) => list.filter(isHead).reduce((t, e) => t + (Number(e.quantity) || 0), 0);
+  const calves = entries.filter(isCalfRefugo).reduce((t, e) => t + (Number(e.quantity) || 0), 0);
   const today = new Date().toLocaleDateString("sv-SE");
   const items = tab === "farm"
     ? [
@@ -39,7 +42,7 @@ export default function Kpis({ tab, farms, entries, criadores }) {
     : [
         { label: "Cabeças", value: heads(entries.filter((e) => e.kind !== "REFUGO")), hint: "gado normal", hl: true },
         { label: "Hoje", value: heads(entries.filter((e) => e.arrivedAt && new Date(e.arrivedAt).toLocaleDateString("sv-SE") === today)), hint: "cabeças desembarcadas hoje" },
-        { label: "Refugo", value: heads(entries.filter((e) => e.kind === "REFUGO")), hint: "cabeças com problema", tone: "warn" },
+        { label: "Refugo", value: heads(entries.filter((e) => e.kind === "REFUGO")), hint: calves ? `cabeças com problema · + ${calves} ${calves === 1 ? "cria separada" : "crias separadas"}` : "cabeças com problema", tone: "warn" },
         { label: "Sem lote", value: heads(entries.filter((e) => !e.lotId)), hint: "falta vincular na aba Lotes", tone: "info" },
       ];
   return (

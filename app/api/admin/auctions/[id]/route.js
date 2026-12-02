@@ -14,7 +14,6 @@ export async function PATCH(request, { params }) {
   if (denied) return denied;
   const { data, error } = auctionInput(await readJson(request), true);
   if (error) return fail(error, 400);
-  if (data.status) return fail("O leilão é finalizado sozinho quando o próximo é criado (aba Desembarque → Novo leilão).", 400);
   if (!Object.keys(data).length) return fail("Nada para alterar.", 400);
   try {
     const a = await updateAuction((await params).id, data);

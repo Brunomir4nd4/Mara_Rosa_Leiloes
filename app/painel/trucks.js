@@ -13,9 +13,13 @@ export function useKnownTrucks() {
   useEffect(() => {
     let alive = true;
     // falha (rede, sessão) não fica guardada: a próxima tela que abrir tenta de novo
-    cache ??= fetch("/api/admin/trucks")
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .catch(() => { cache = null; return []; });
+    // (só limpa se ainda for a mesma busca: um forgetTrucks no meio já começou outra)
+    if (!cache) {
+      const p = fetch("/api/admin/trucks")
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .catch(() => { if (cache === p) cache = null; return []; });
+      cache = p;
+    }
     cache.then((l) => alive && setTrucks(Array.isArray(l) ? l : []));
     return () => { alive = false; };
   }, []);
@@ -31,13 +35,26 @@ export function findTruck(trucks, plate) {
 // Placa digitada: com uma placa já usada, motorista e modelo passam a ser os dela — a não ser que a pessoa
 // tenha digitado outros. auto = o que veio preenchido sozinho (caminhão mantido do registro anterior,
 // "Usar o último", "Mesmo da chegada" ou outra placa conhecida): isso pode ser trocado; o digitado, não.
-// Devolve { form, truck } (truck = caminhão conhecido usado, ou null).
+// Placa completa e desconhecida: o que veio sozinho de outro caminhão é limpo (não vai com o caminhão errado).
+// Placa ainda incompleta: nada muda.
+// Devolve { form, auto, truck }: auto = só os campos que continuam preenchidos sozinhos (o digitado nunca entra),
+// para guardar e passar de volta na próxima placa.
+const TRUCK_FIELDS = ["driver", "truckModel"];
 export function withPlate(f, value, trucks, auto = {}) {
   const plate = maskPlate(value);
   const t = findTruck(trucks, plate);
-  if (!t) return { form: { ...f, plate }, truck: null };
-  const pick = (k) => (!f[k] || f[k] === auto[k] ? t[k] || f[k] : f[k]);
-  return { form: { ...f, plate, driver: pick("driver"), truckModel: pick("truckModel") }, truck: t };
+  const form = { ...f, plate };
+  const isAuto = (k) => Boolean(f[k]) && f[k] === auto[k];
+  if (!t && plate.length < 7) {
+    return { form, auto: Object.fromEntries(TRUCK_FIELDS.filter(isAuto).map((k) => [k, f[k]])), truck: null };
+  }
+  const next = {};
+  for (const k of TRUCK_FIELDS) {
+    if (f[k] && !isAuto(k)) continue; // digitado pela pessoa: fica
+    form[k] = t?.[k] || "";
+    if (form[k]) next[k] = form[k];
+  }
+  return { form, auto: next, truck: t };
 }
 
 // As listas de sugestão (<datalist>) que os campos usam com list={`${id}-plates`} etc.

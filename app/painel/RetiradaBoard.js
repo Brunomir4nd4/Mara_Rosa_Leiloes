@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { label, lotTitle, summarize } from "../../lib/catalog";
+import { isHead, label, lotTitle, summarize } from "../../lib/catalog";
 import { arrivalError, formatDateTime, toLocalInput } from "../../lib/datetime";
 import { gtaError, maskPlate, transportErrors } from "../../lib/transport";
 import { GtaBadge, GtaFilePicker, GtaNumberField, uploadGta } from "./GtaAttach";
@@ -65,8 +65,8 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
   const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
-    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
+    autoTruck.current = auto;
     setForm(next);
   };
   const fieldClass = (k, extra = "") => `fld${show(k) ? " has-err" : ""}${extra}`;
@@ -219,7 +219,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   }, [rows, selected]);
 
   // saldo geral, amarrado ao desembarque
-  const landed = entries.reduce((s, e) => s + Number(e.quantity || 0), 0);
+  const landed = entries.filter(isHead).reduce((s, e) => s + Number(e.quantity || 0), 0); // crias separadas não contam
   const sold = rows.reduce((s, r) => s + r.heads, 0);
   const pickedTotal = rows.reduce((s, r) => s + r.picked, 0);
   const toPick = sold - pickedTotal;

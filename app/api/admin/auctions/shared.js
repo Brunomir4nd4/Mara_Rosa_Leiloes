@@ -21,9 +21,9 @@ export function auctionInput(b, partial = false) {
     if (!Number.isInteger(n) || n < 1 || n > MAX_LOTS) return { error: `Quantidade de lotes entre 1 e ${MAX_LOTS}.` };
     data.totalLots = n;
   }
+  // situação não se altera por aqui: o leilão é finalizado sozinho quando o próximo é criado (e não reabre)
   if (partial && b?.status !== undefined) {
-    if (b.status !== "FINALIZADO") return { error: "Um leilão só pode ser finalizado (não dá para reabrir)." };
-    data.status = b.status;
+    return { error: "A situação do leilão não muda por aqui: ele é finalizado sozinho quando o próximo é criado (aba Desembarque → Novo leilão) e não pode ser reaberto." };
   }
   return { data };
 }

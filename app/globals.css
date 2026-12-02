@@ -4213,13 +4213,16 @@ html.lp-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 
 /* Relatório de vendas: gráfico "Por dia de leilão" (uma série; dourado escurecido = contraste ≥ 3:1 no papel) */
 .rp-chart{margin:4px 0 0;padding:10px 12px 4px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.rp-chart svg{display:block;width:100%;height:auto;max-height:260px}
+.rp-chart svg{display:block;width:100%;height:auto;max-height:300px}
 .rp-chart-bar{fill:#b88a00}
 .rp-chart-grid{stroke:var(--line);stroke-width:1}
 .rp-chart-base{stroke:#bdb8aa;stroke-width:1}
 .rp-chart-val{fill:var(--ink);font:800 14px var(--font-display),sans-serif;letter-spacing:.02em}
 .rp-chart-day{fill:var(--ink);font:700 13px var(--font-body),sans-serif}
 .rp-chart-sub{fill:var(--soft);font:500 11.5px var(--font-body),sans-serif}
+/* muitos dias: valor na vertical e data inclinada, menores */
+.rp-chart-val.sm{font-size:12px}
+.rp-chart-day.sm{font-size:11.5px}
 @media print{.rp-chart{break-inside:avoid}.rp-chart-bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 

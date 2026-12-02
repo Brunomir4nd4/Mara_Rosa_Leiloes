@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BREEDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES, categoryOf, isFemale, isRefugo, label } from "../../lib/catalog";
+import { BREEDS, LIMITS, QUALITIES, REFUGO_REASONS, SEX_TYPES, categoryOf, isCalfRefugo, isFemale, isHead, isRefugo, label } from "../../lib/catalog";
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import DateTimePicker from "../_ui/DateTimePicker";
@@ -115,8 +115,8 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
   // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
   const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
-    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
+    autoTruck.current = auto;
     setForm(next);
   };
 
@@ -199,10 +199,14 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
   const preview = form.sexType && !errors.ageMonths ? categoryOf(form.sexType, form.ageMonths) : null;
 
   const visible = records.filter((r) => filter === "ALL" || (filter === "REFUGO") === isRefugo(r));
-  const heads = records.reduce((s, r) => s + Number(r.quantity), 0);
-  const females = records.filter((r) => isFemale(r.sexType)).reduce((s, r) => s + Number(r.quantity), 0);
-  const refugoHeads = records.filter(isRefugo).reduce((s, r) => s + Number(r.quantity), 0);
-  const waiting = records.filter((r) => !lotByEntry.has(r.id)).reduce((s, r) => s + Number(r.quantity), 0);
+  // crias separadas da vaca parida ficam fora das cabeças (a vaca já foi contada) e aparecem à parte
+  const sum = (list) => list.reduce((s, r) => s + Number(r.quantity), 0);
+  const headRecs = records.filter(isHead);
+  const heads = sum(headRecs);
+  const females = sum(headRecs.filter((r) => isFemale(r.sexType)));
+  const refugoHeads = sum(headRecs.filter(isRefugo));
+  const waiting = sum(headRecs.filter((r) => !lotByEntry.has(r.id)));
+  const calves = sum(records.filter(isCalfRefugo));
   const countKind = (k) => (k === "ALL" ? records.length : records.filter((r) => (k === "REFUGO") === isRefugo(r)).length);
   const openEntry = gallery ? records.find((r) => r.id === gallery) : null;
 
@@ -515,6 +519,7 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
             <div><dt>Machos</dt><dd>{heads - females}</dd></div>
             <div className="t-refugo"><dt>Cabeças de refugo</dt><dd>{refugoHeads}</dd></div>
             <div><dt>Cabeças sem lote</dt><dd>{waiting}</dd></div>
+            {calves > 0 && <div className="t-refugo"><dt>Crias separadas</dt><dd>{calves}</dd></div>}
           </dl>
         </>
       )}

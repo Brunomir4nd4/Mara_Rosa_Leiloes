@@ -87,8 +87,8 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
   // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
   const autoTruck = useRef({});
   const choosePlate = (v) => {
-    const { form: next, truck } = withPlate(form, v, trucks, autoTruck.current);
-    if (truck) autoTruck.current = { driver: next.driver, truckModel: next.truckModel };
+    const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
+    autoTruck.current = auto;
     setForm(next);
   };
   const errors = validateDestino({ ...form, at: form.at ? new Date(form.at).toISOString() : "" }, new Date(), entry.arrivedAt ?? entry.createdAt);
