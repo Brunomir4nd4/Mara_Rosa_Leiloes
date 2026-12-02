@@ -596,6 +596,7 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .q-extra{color:var(--k);border-color:transparent;background:linear-gradient(110deg,#e0a200 0%,var(--y) 30%,#fff1bd 45%,var(--y) 60%,#e0a200 100%);background-size:250% 100%;animation:shine 3.2s linear infinite}
 .q-bom{color:#9be7a7;border-color:rgba(155,231,167,.4);background:rgba(155,231,167,.08)}
 .q-regular{color:var(--txt2);border-color:var(--ln2);background:var(--s2)}
+.q-refugo{color:#ffb37f;border-color:rgba(255,138,61,.55);background:rgba(255,138,61,.12)}
 @keyframes shine{from{background-position:120% 0}to{background-position:-120% 0}}
 
 .info{display:flex;flex-direction:column;gap:12px;flex:1;padding:16px 18px 18px}
@@ -3016,6 +3017,7 @@ html[data-theme] body:has(.rp){background:var(--k);color:var(--w)}
 /* qualidade "Bom" legível no tema claro (verde claro sumia no fundo claro) */
 [data-theme="light"] .q-bom{color:#1a7a3c;border-color:rgba(26,122,60,.5);background:rgba(26,122,60,.1)}
 [data-theme="light"] .q-regular{color:#4a4a4a;border-color:#c8c3b5;background:#f3f1ea}
+[data-theme="light"] .q-refugo{color:#b3501a;border-color:rgba(196,92,26,.5);background:rgba(255,138,61,.12)}
 /* número do lote fica sobre faixa sempre escura: usa o amarelo vivo em qualquer tema */
 .lotno{color:var(--y)}
 .lotno small{color:#cfcfcf}
