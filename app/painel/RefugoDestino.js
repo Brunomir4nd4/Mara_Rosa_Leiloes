@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DESTINOS, DESTINO_INFO, SALE_ROLES, destinoOf, validateDestino } from "../../lib/refugo-destino";
 import { formatDateTime, toLocalInput } from "../../lib/datetime";
+import { maskPlate } from "../../lib/transport";
 
 import { brl } from "../../lib/pista";
 import DateTimePicker from "../_ui/DateTimePicker";
@@ -161,7 +162,7 @@ function DestinoDialog({ entry, me, api, onChange, onClose }) {
                   <strong>Caminhão da volta</strong>
                   {entry.plate && !form.plate && (
                     <div className="tb-actions">
-                      <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: entry.driver ?? "", truckModel: entry.truckModel ?? "" }; setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" })); }}>
+                      <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { plate: maskPlate(entry.plate ?? ""), driver: entry.driver ?? "", truckModel: entry.truckModel ?? "" }; setForm((f) => ({ ...f, driver: entry.driver ?? "", truckModel: entry.truckModel ?? "", plate: entry.plate ?? "" })); }}>
                         Mesmo da chegada ({entry.plate})
                       </button>
                     </div>

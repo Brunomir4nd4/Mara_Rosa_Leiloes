@@ -152,7 +152,7 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
       const pending = refugo ? files : [];
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
-      autoTruck.current = { driver: form.driver, truckModel: form.truckModel }; // o caminhão mantido pode ser trocado por outra placa
+      autoTruck.current = { plate: maskPlate(form.plate), driver: form.driver, truckModel: form.truckModel }; // o caminhão mantido pode ser trocado por outra placa
       forgetTrucks(); // a próxima abertura já sugere este caminhão
       setForm((f) => ({ ...EMPTY, arrivedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setFiles([]);
@@ -205,7 +205,7 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
   const heads = sum(headRecs);
   const females = sum(headRecs.filter((r) => isFemale(r.sexType)));
   const refugoHeads = sum(headRecs.filter(isRefugo));
-  const waiting = sum(headRecs.filter((r) => !lotByEntry.has(r.id)));
+  const waiting = sum(records.filter((r) => !lotByEntry.has(r.id))); // falta vincular: inclui as crias separadas
   const calves = sum(records.filter(isCalfRefugo));
   const countKind = (k) => (k === "ALL" ? records.length : records.filter((r) => (k === "REFUGO") === isRefugo(r)).length);
   const openEntry = gallery ? records.find((r) => r.id === gallery) : null;
@@ -326,7 +326,7 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
               <span className="tb-sub">Fica registrado só no desembarque, para consulta futura</span>
               <div className="tb-actions">
                 {lastTruck && !form.driver && !form.plate && (
-                  <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: lastTruck.driver, truckModel: lastTruck.truckModel }; setForm((f) => ({ ...f, ...lastTruck })); }}>
+                  <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { ...lastTruck, plate: maskPlate(lastTruck.plate) }; setForm((f) => ({ ...f, ...lastTruck })); }}>
                     Usar o último ({lastTruck.plate})
                   </button>
                 )}
@@ -518,7 +518,7 @@ export default function CattleForm({ records, farms = [], criadores = null, lots
             <div><dt>Fêmeas</dt><dd>{females}</dd></div>
             <div><dt>Machos</dt><dd>{heads - females}</dd></div>
             <div className="t-refugo"><dt>Cabeças de refugo</dt><dd>{refugoHeads}</dd></div>
-            <div><dt>Cabeças sem lote</dt><dd>{waiting}</dd></div>
+            <div><dt>Sem lote</dt><dd>{waiting}</dd></div>
             {calves > 0 && <div className="t-refugo"><dt>Crias separadas</dt><dd>{calves}</dd></div>}
           </dl>
         </>

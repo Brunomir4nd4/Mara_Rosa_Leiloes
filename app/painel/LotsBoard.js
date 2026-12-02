@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { REFUGO_SHORT, ageLabel, categoryOf, isHead, isRefugo, label, lotTitle, summarize } from "../../lib/catalog";
+import { REFUGO_SHORT, ageLabel, categoryOf, isRefugo, label, lotTitle, summarize } from "../../lib/catalog";
 import Select from "../_ui/Select";
 import NumberStepper from "../_ui/NumberStepper";
 import MediaGallery from "./MediaGallery";
@@ -518,7 +518,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
   const shownTotal = Math.max(total, highest);
   const freeCount = Math.max(0, total - lots.filter((l) => l.lot <= total).length);
   const headsInLots = [...summaries.values()].reduce((s, x) => s + x.quantity, 0);
-  const waiting = [...available.values()].flat().filter(isHead).reduce((s, e) => s + Number(e.quantity), 0); // sem as crias separadas
+  const waiting = [...available.values()].flat().reduce((s, e) => s + Number(e.quantity), 0); // falta vincular (inclui as crias separadas)
   const progress = total ? Math.round((linkedCount / total) * 100) : 0;
 
   // quantos lotes disponíveis seguidos existem no final (podem ser removidos)

@@ -35,20 +35,20 @@ export function findTruck(trucks, plate) {
 // Placa digitada: com uma placa já usada, motorista e modelo passam a ser os dela — a não ser que a pessoa
 // tenha digitado outros. auto = o que veio preenchido sozinho (caminhão mantido do registro anterior,
 // "Usar o último", "Mesmo da chegada" ou outra placa conhecida): isso pode ser trocado; o digitado, não.
-// Placa completa e desconhecida: o que veio sozinho de outro caminhão é limpo (não vai com o caminhão errado).
-// Placa ainda incompleta: nada muda.
-// Devolve { form, auto, truck }: auto = só os campos que continuam preenchidos sozinhos (o digitado nunca entra),
-// para guardar e passar de volta na próxima placa.
+// Placa completa e desconhecida: o que veio sozinho de outro caminhão é limpo (não vai com o caminhão errado),
+// a não ser que seja a própria placa de onde ele veio (auto.plate: ex. caminhão novo recém-salvo, que ainda não
+// está na lista). Placa ainda incompleta: nada muda.
+// Devolve { form, auto, truck }: auto = { plate, driver?, truckModel? } só com os campos que continuam preenchidos
+// sozinhos (o digitado nunca entra), para guardar e passar de volta na próxima placa.
 const TRUCK_FIELDS = ["driver", "truckModel"];
 export function withPlate(f, value, trucks, auto = {}) {
   const plate = maskPlate(value);
   const t = findTruck(trucks, plate);
   const form = { ...f, plate };
   const isAuto = (k) => Boolean(f[k]) && f[k] === auto[k];
-  if (!t && plate.length < 7) {
-    return { form, auto: Object.fromEntries(TRUCK_FIELDS.filter(isAuto).map((k) => [k, f[k]])), truck: null };
-  }
-  const next = {};
+  const kept = () => ({ ...(auto.plate ? { plate: auto.plate } : {}), ...Object.fromEntries(TRUCK_FIELDS.filter(isAuto).map((k) => [k, f[k]])) });
+  if (!t && (plate.length < 7 || plate === auto.plate)) return { form, auto: kept(), truck: null };
+  const next = t ? { plate: t.plate } : {};
   for (const k of TRUCK_FIELDS) {
     if (f[k] && !isAuto(k)) continue; // digitado pela pessoa: fica
     form[k] = t?.[k] || "";

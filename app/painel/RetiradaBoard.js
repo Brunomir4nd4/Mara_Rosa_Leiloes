@@ -85,7 +85,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
       // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
       const pendingGta = gtaFile;
       keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
-      autoTruck.current = { driver: form.driver, truckModel: form.truckModel };
+      autoTruck.current = { plate: maskPlate(form.plate), driver: form.driver, truckModel: form.truckModel };
       forgetTrucks();
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
       setGtaFile(null);
@@ -139,7 +139,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
           <strong>Caminhão do comprador</strong>
           <div className="tb-actions">
             {lastTruck && !form.driver && !form.plate && (
-              <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { driver: lastTruck.driver, truckModel: lastTruck.truckModel }; setForm((f) => ({ ...f, ...lastTruck })); }}>Usar o último ({lastTruck.plate})</button>
+              <button type="button" className="linkbtn" onClick={() => { autoTruck.current = { ...lastTruck, plate: maskPlate(lastTruck.plate) }; setForm((f) => ({ ...f, ...lastTruck })); }}>Usar o último ({lastTruck.plate})</button>
             )}
           </div>
         </div>
@@ -219,7 +219,9 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   }, [rows, selected]);
 
   // saldo geral, amarrado ao desembarque
-  const landed = entries.filter(isHead).reduce((s, e) => s + Number(e.quantity || 0), 0); // crias separadas não contam
+  // crias separadas não contam: a vaca parida já foi contada. (Lote de refugo nunca é arrematado nem retirado,
+  // então as crias também não entram em "Arrematadas" nem "Retiradas".)
+  const landed = entries.filter(isHead).reduce((s, e) => s + Number(e.quantity || 0), 0);
   const sold = rows.reduce((s, r) => s + r.heads, 0);
   const pickedTotal = rows.reduce((s, r) => s + r.picked, 0);
   const toPick = sold - pickedTotal;
