@@ -60,8 +60,8 @@ export default function AvatarEditor({ me, onClose, onSaved, onRemoved }) {
     if (file.size > MAX_IN) return setError("Imagem acima de 15 MB.");
     const url = URL.createObjectURL(file);
     const im = new Image();
-    im.onload = () => { setImg(im); setZoom(1); setPos({ x: 0, y: 0 }); };
-    im.onerror = () => setError("Não foi possível abrir esta imagem.");
+    im.onload = () => { URL.revokeObjectURL(url); setImg(im); setZoom(1); setPos({ x: 0, y: 0 }); };
+    im.onerror = () => { URL.revokeObjectURL(url); setError("Não foi possível abrir esta imagem."); };
     im.src = url;
   }
 

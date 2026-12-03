@@ -76,7 +76,9 @@ async function shrinkPhoto(file, max = 1920) {
   const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
-  c.getContext("2d").drawImage(img, 0, 0, w, h);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); // PNG transparente não vira fundo preto no JPEG
+  ctx.drawImage(img, 0, 0, w, h);
   URL.revokeObjectURL(img.src);
   const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
   return { blob: blob || file, width: w, height: h };
@@ -148,7 +150,7 @@ function PeoplePicker({ people, selected, onToggle, max, search, setSearch, extr
   );
 }
 
-export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
+export default function ChatBoard({ me, api, push, onUnread, openRequest, onOpenHandled }) {
   const confirm = useConfirm();
   const [data, setData] = useState(null); // { chats, contacts, canManageGroups }
   const [activeId, setActiveId] = useState(null);
@@ -178,6 +180,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
   const nearBottom = useRef(true);
   const prevChats = useRef(null);
   const activeIdRef = useRef(null);
+  const pollCount = useRef(0);
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
   useEffect(() => { setNotif(notifyPermission()); }, []);
 
@@ -242,11 +245,19 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
   const loadMessages = useCallback(async (chatId, initialLoad) => {
     const current = msgs[chatId] ?? [];
     const last = current.filter((m) => !m.pending).at(-1);
-    const url = `/api/chat/${enc(chatId)}/messages${!initialLoad && last ? `?after=${encodeURIComponent(last.createdAt)}` : ""}`;
+    // a cada ~20 s recarrega as últimas mensagens inteiras para pegar as apagadas por outra pessoa
+    const full = !initialLoad && last && ++pollCount.current % 8 === 0;
+    const url = `/api/chat/${enc(chatId)}/messages${!initialLoad && last && !full ? `?after=${encodeURIComponent(last.createdAt)}` : ""}`;
     try {
-      api(`/api/chat/${enc(chatId)}/typing`).then(setTyping).catch(() => {});
+      api(`/api/chat/${enc(chatId)}/typing`).then((t) => { if (activeIdRef.current === chatId) setTyping(t); }).catch(() => {});
       const list = await api(url);
       if (initialLoad || !last) setMsgs((m) => ({ ...m, [chatId]: list }));
+      else if (full) setMsgs((m) => {
+        const fresh = new Map(list.map((x) => [x.id, x]));
+        const old = (m[chatId] ?? []).map((x) => fresh.get(x.id) ?? x);
+        const have = new Set(old.map((x) => x.id));
+        return { ...m, [chatId]: [...old, ...list.filter((x) => !have.has(x.id))] };
+      });
       else if (list.length) setMsgs((m) => {
         const have = new Set((m[chatId] ?? []).map((x) => x.id));
         return { ...m, [chatId]: [...(m[chatId] ?? []), ...list.filter((x) => !have.has(x.id))] };
@@ -310,7 +321,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
     setTyping([]);
     setActiveId(id);
     setPicking(false);
-    setAttach(null);
+    setAttach((a) => { if (a?.url) URL.revokeObjectURL(a.url); return null; });
     setReplyTo(null);
     setPanel(false);
     setMenu(null);
@@ -320,7 +331,8 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
   const startWith = (contactId) => openChat(dmId(me.id, contactId));
 
   // pedido de fora (clique numa notificação)
-  useEffect(() => { if (openRequest?.id) openChat(openRequest.id); }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (consumido: avisa para limpar, senão o Chat reabre essa conversa toda vez que a aba volta)
+  useEffect(() => { if (openRequest?.id) { openChat(openRequest.id); onOpenHandled?.(); } }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- envio ----------
   async function sendText() {
@@ -340,7 +352,11 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
     nearBottom.current = true;
     try {
       const msg = await api(`/api/chat/${enc(chatId)}/messages`, POST_JSON({ text: t, replyTo: reply?.id ?? null }));
-      setMsgs((m) => ({ ...m, [chatId]: (m[chatId] ?? []).map((x) => (x.id === temp.id ? msg : x)) }));
+      // o poll pode ter trazido a mensagem antes da resposta: não duplica
+      setMsgs((m) => {
+        const list = m[chatId] ?? [];
+        return { ...m, [chatId]: list.some((x) => x.id === msg.id) ? list.filter((x) => x.id !== temp.id) : list.map((x) => (x.id === temp.id ? msg : x)) };
+      });
       loadList();
     } catch (e) {
       setMsgs((m) => ({ ...m, [chatId]: (m[chatId] ?? []).filter((x) => x.id !== temp.id) }));
@@ -377,7 +393,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
       const { blob, width, height } = a.kind === "photo" ? await shrinkPhoto(a.file) : { blob: a.file };
       const msg = await uploadMedia(chatId, blob, { name: a.file.name, caption, width, height, replyTo: reply?.id },
         (p) => setUploads((u) => u.map((x) => (x.id === up.id ? { ...x, progress: p } : x))));
-      setMsgs((m) => ({ ...m, [chatId]: [...(m[chatId] ?? []), msg] }));
+      setMsgs((m) => ((m[chatId] ?? []).some((x) => x.id === msg.id) ? m : { ...m, [chatId]: [...(m[chatId] ?? []), msg] }));
       loadList();
     } catch (e) {
       push({ type: "error", title: a.kind === "photo" ? "Foto não enviada" : "Vídeo não enviado", message: e.message });
@@ -464,12 +480,15 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest }) {
     setBusy(true);
     try {
       const { id } = await api("/api/chat/groups", POST_JSON({ name: g.name, members: g.selected }));
-      if (g.photo) await uploadGroupPhoto(id, g.photo.file, true);
+      // o grupo já existe: falha na foto não pode parecer falha na criação (senão a pessoa cria outro igual)
+      let photoErr = null;
+      if (g.photo) await uploadGroupPhoto(id, g.photo.file, true).catch((e) => { photoErr = e; });
       if (g.photo?.url) URL.revokeObjectURL(g.photo.url);
       setGroupForm(null);
       await loadList();
       openChat(id);
       push({ title: "Grupo criado", message: `"${g.name.trim()}" com ${g.selected.length + 1} participantes.` });
+      if (photoErr) push({ type: "error", title: "Foto do grupo não enviada", message: `${photoErr.message} Tente de novo pelos dados do grupo.` });
     } catch (e) {
       push({ type: "error", title: "Não foi possível criar o grupo", message: e.message });
     } finally { setBusy(false); }

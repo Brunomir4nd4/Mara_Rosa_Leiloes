@@ -5,7 +5,11 @@ import { useEffect } from "react";
 // Barra do relatório (não sai na impressão). Com ?pdf=1 já abre a janela de impressão / salvar PDF.
 export default function ReportActions({ title = "Relatório de pista", backHref = "/painel?aba=pista", backLabel = "Pista" }) {
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("pdf") === "1") {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("pdf") === "1") {
+      // tira o ?pdf=1 do endereço: "Atualizar dados" (recarregar) não abre a impressão de novo
+      url.searchParams.delete("pdf");
+      window.history.replaceState(null, "", url);
       // espera fontes e logo carregarem para o PDF sair completo
       Promise.all([document.fonts?.ready, new Promise((r) => setTimeout(r, 400))]).then(() => window.print());
     }

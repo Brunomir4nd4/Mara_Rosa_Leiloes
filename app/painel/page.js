@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import FarmForm from "./FarmForm";
 import CattleForm from "./CattleForm";
@@ -13,7 +13,7 @@ import ThemePicker, { useTheme } from "./ThemePicker";
 import BrandLogo from "../_ui/BrandLogo";
 import TopBar, { UserMenu } from "./TopBar";
 import Kpis from "./Kpis";
-import Assistant from "./Assistant";
+import Assistant, { forgetAssistant } from "./Assistant";
 import RefugosBoard from "./RefugosBoard";
 import ChatBoard from "./ChatBoard";
 import SalesBoard from "./SalesBoard";
@@ -176,19 +176,22 @@ export default function PainelPage() {
     window.history.replaceState(null, "", `/painel?aba=${active}`);
   }, [active, restored]);
 
-  // Chamada à API; se a sessão expirou, volta para o login
-  async function api(url, options) {
+  // Chamada à API; se a sessão expirou, volta para o login.
+  // Estável entre renders: o Chat usa como dependência dos polls (senão reinicia a cada toast).
+  const api = useCallback(async (url, options) => {
     const res = await fetch(url, options);
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       // sessão encerrada/revogada: limpa o cookie antes de ir ao login (evita voltar direto ao painel)
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      forgetAssistant();
       router.replace("/login?next=/painel");
       throw new Error(data.error || "Sessão expirada.");
     }
     if (!res.ok) throw new Error(data.error || "Algo deu errado. Tente de novo.");
     return data;
-  }
+  }, [router]);
+  const clearChatOpen = useCallback(() => setChatOpen(null), []);
 
   // Carrega o que as abas do usuário usam: dados do leilão (Fazenda, Desembarque, Lotes, Pista, Retirada, Admin)
   // e/ou os refugos. Ex.: o Criador (só Refugos e Chat) carrega só os refugos dele.
@@ -304,6 +307,8 @@ export default function PainelPage() {
     try {
       const lot = await post("/api/admin/lots", { ...data, auctionId });
       setLots((l) => [...l, lot]);
+      setEntries((es) => es.map((e) => (lot.entryIds.includes(e.id) ? { ...e, lotId: lot.id } : e))); // KPI "Sem lote"
+      reloadAuctions(); // barra do leilão: lotes e cabeças
       const s = summarize(entries.filter((e) => lot.entryIds.includes(e.id)));
       push({ title: `Lote ${pad(lot.lot)} vinculado`, message: `${lot.farm} · ${lotTitle(s)}` });
     } catch (e) {
@@ -316,9 +321,12 @@ export default function PainelPage() {
     try {
       await api(`/api/admin/lots/${lot.id}`, { method: "DELETE" });
       setLots((l) => l.filter((x) => x.id !== lot.id));
+      setEntries((es) => es.map((e) => (e.lotId === lot.id ? { ...e, lotId: null } : e)));
+      reloadAuctions();
       push({ type: "info", title: `Lote ${pad(lot.lot)} desvinculado`, message: "O gado voltou para “Sem lote”." });
     } catch (e) {
       push({ type: "error", title: "Não foi possível desvincular", message: e.message });
+      throw e; // o diálogo "Desvincular" continua aberto
     }
   }
 
@@ -342,6 +350,7 @@ export default function PainelPage() {
   async function resizeLots(delta) {
     const c = await post("/api/admin/lots/capacity", { ...(delta > 0 ? { add: delta } : { remove: -delta }), auctionId });
     setCapacity(c);
+    reloadAuctions();
     const n = Math.abs(delta);
     push(delta > 0
       ? { title: n === 1 ? "1 lote adicionado" : `${n} lotes adicionados`, message: `O leilão agora tem ${c.total} lotes.` }
@@ -383,6 +392,7 @@ export default function PainelPage() {
         body: JSON.stringify(data),
       });
       setLots((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+      reloadAuctions(); // barra do leilão: vendidos
       // o comprador pode ter sido corrigido: atualiza o histórico de retiradas
       if (updated.pickedUp && can("pickup")) api(`/api/admin/pickups?auction=${auctionId}`).then(setPickups).catch(() => {});
       const p = updated.pista;
@@ -432,16 +442,18 @@ export default function PainelPage() {
   const queueOpen = active === "pista" && (me?.role === "PISTA" || pistaView === "fila");
   useEffect(() => {
     if (!queueOpen || !auctionId) return;
+    let stale = false; // trocou de leilão ou fechou a fila: resposta em voo não sobrescreve os lotes
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") api(`/api/admin/lots?auction=${auctionId}`).then(setLots).catch(() => {});
+      if (document.visibilityState === "visible") api(`/api/admin/lots?auction=${auctionId}`).then((l) => { if (!stale) setLots(l); }).catch(() => {});
     }, 5000);
-    return () => clearInterval(t);
+    return () => { stale = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queueOpen, auctionId]);
 
   async function logout() {
     if (!(await confirmLeave())) return;
     await fetch("/api/auth/logout", { method: "POST" });
+    forgetAssistant();
     forgetTrucks(); // a próxima pessoa nesta aba não herda as sugestões de caminhão (o Curral não vê as da Retirada)
     router.replace("/login");
     router.refresh();
@@ -601,7 +613,7 @@ export default function PainelPage() {
             )}
             {active === "vendas" && can("vendas") && <SalesBoard api={api} />}
             {active === "chat" && can("chat") && (
-              <ChatBoard me={me} api={api} push={push} onUnread={setChatUnread} openRequest={chatOpen} />
+              <ChatBoard me={me} api={api} push={push} onUnread={setChatUnread} openRequest={chatOpen} onOpenHandled={clearChatOpen} />
             )}
             {active === "admin" && can("admin") && (
               <AdminBoard me={me} lots={lots} entries={entries} api={api} push={push} onLotChange={updateLot} />

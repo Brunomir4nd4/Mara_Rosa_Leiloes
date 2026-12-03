@@ -14,6 +14,8 @@ let audio;
 function ding() {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    // criado sem clique da pessoa, o som nasce suspenso: tenta retomar (vale depois do primeiro clique na página)
+    if (audio.state === "suspended") audio.resume().catch(() => {});
     const t = audio.currentTime;
     for (const [i, f] of [[0, 880], [0.12, 1320]]) {
       const o = audio.createOscillator(), g = audio.createGain();

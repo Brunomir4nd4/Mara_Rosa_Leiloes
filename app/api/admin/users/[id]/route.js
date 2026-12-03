@@ -111,16 +111,16 @@ export async function PATCH(request, { params }) {
 
     const { user, before } = await updateUser(id, changes);
     // duas pessoas tirando o TI uma da outra ao mesmo tempo: confere de novo e desfaz se ficou sem TI
-    // (desfaz a alteração inteira — nome, senha etc. —, não só função e situação)
+    // (desfaz tudo o que esta alteração mexeu — nome, senha etc. —, não só função e situação)
     if (losesTI && (await countActiveTI()) < 1) {
-      await restoreUser(before);
+      await restoreUser(before, changes);
       return fail("É preciso manter pelo menos um usuário de TI ativo.", 409);
     }
     // vinculado a uma fazenda no mesmo instante: confere de novo e desfaz (o cadastro da fazenda trava o usuário na transação)
     if (leavesCriador) {
       const farms = await farmsOfCriador(id);
       if (farms.length) {
-        await restoreUser(before);
+        await restoreUser(before, changes);
         return fail(criadorComFazendas(target.name, farms, changes.active === false), 409);
       }
     }

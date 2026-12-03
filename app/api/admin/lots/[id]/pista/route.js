@@ -4,6 +4,7 @@ import { fail, json, readJson, requireTab, serverError } from "../../../../../..
 import { logEvent } from "../../../../../../lib/logs";
 import { listSellers } from "../../../../../../lib/users";
 import { OFFICE } from "../../../../../../lib/roles";
+import { lotForUser } from "../../../../../../lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function PUT(request, { params }) {
         message: `${user.name} registrou a venda do lote ${lot.lot} (${channelLabel(lot.pista.channel)})`,
         meta: { lotId: id, lot: lot.lot, farm: lot.farm, channel: lot.pista.channel },
       });
-      return json(lot);
+      return json(lotForUser(lot, user)); // sem proposta nem o valor pedido pelo dono
     } catch (e) {
       return failOrError(e);
     }
@@ -106,7 +107,7 @@ export async function PUT(request, { params }) {
         channel: p.channel ?? null, seller: p.seller?.name ?? null,
       },
     });
-    return json(lot);
+    return json(lotForUser(lot, user));
   } catch (e) {
     return failOrError(e);
   }

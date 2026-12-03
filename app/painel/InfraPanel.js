@@ -94,13 +94,24 @@ export default function InfraPanel({ api }) {
   }, []);
 
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
-  const loadLogs = useCallback((append = false, before = null) => {
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  // refresh (atualização automática): junta os eventos novos no topo, sem perder as páginas antigas já carregadas
+  const loadLogs = useCallback((append = false, before = null, refresh = false) => {
     const q = new URLSearchParams(query);
     q.set("limit", "100");
     if (before) q.set("before", before);
     return apiRef.current(`/api/admin/logs?${q}`).then((list) => {
-      setLogs((old) => (append ? [...(old ?? []), ...list] : list));
-      setMore(list.length === 100);
+      if (queryRef.current !== query) return; // filtro mudou enquanto carregava: resposta velha
+      setLogs((old) => {
+        if (append) return [...(old ?? []), ...list];
+        if (refresh && old?.length > list.length) {
+          const have = new Set(old.map((l) => l.id));
+          return [...list.filter((l) => !have.has(l.id)), ...old];
+        }
+        return list;
+      });
+      if (!refresh || append) setMore(list.length === 100);
     }).catch((e) => setMErr(e.message));
   }, [query]);
 
@@ -113,7 +124,7 @@ export default function InfraPanel({ api }) {
   // atualização automática a cada 15 s (métricas e primeira página do log)
   useEffect(() => {
     if (!auto) return;
-    const t = setInterval(() => { loadMetrics(); loadLogs(); }, 15000);
+    const t = setInterval(() => { loadMetrics(); loadLogs(false, null, true); }, 15000);
     return () => clearInterval(t);
   }, [auto, loadMetrics, loadLogs]);
 

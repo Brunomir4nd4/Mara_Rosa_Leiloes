@@ -11,6 +11,7 @@ import { formatDateTime } from "../../lib/datetime";
 import Icon from "../_ui/Icon";
 import SplitRefugo, { canSplitRefugo } from "./SplitRefugo";
 import { useConfirmLeave } from "./unsaved";
+import { destinoOf } from "../../lib/refugo-destino";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => n.toLocaleString("pt-BR");
@@ -225,7 +226,7 @@ function LinkedDetail({ record, entries, onAskUnlink, onEntryChange, locked, tot
   async function move() {
     if (!to) return;
     setMoving(true);
-    try { await onMove(record, Number(to)); setTo(""); } finally { setMoving(false); }
+    try { await onMove(record, Number(to)); setTo(""); } catch {} finally { setMoving(false); } // o erro já vira aviso
   }
   return (
     <div className="ld">
@@ -499,6 +500,7 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
     const map = new Map();
     for (const e of entries) {
       if (used.has(e.id)) continue;
+      if (destinoOf(e) !== "RECINTO") continue; // refugo devolvido, vendido à parte ou abatido já saiu do recinto
       map.set(e.farm, [...(map.get(e.farm) ?? []), e]);
     }
     return map;
@@ -524,7 +526,8 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
   for (let n = total; n >= 1 && !byNumber.has(n); n--) trailingFree++;
 
   // se o lote selecionado deixou de existir (lotes removidos), limpa a seleção
-  useEffect(() => { if (selected && selected > total) setSelected(null); }, [selected, total]);
+  // (compara com o que o quadro mostra: um lote vinculado acima do total continua selecionável)
+  useEffect(() => { if (selected && selected > shownTotal) setSelected(null); }, [selected, shownTotal]);
 
   function matches(n) {
     const rec = byNumber.get(n);
@@ -568,6 +571,8 @@ export default function LotsBoard({ lots, entries, farms, total, max, onLink, on
     try {
       await onUnlink(rec);
       setConfirming(false);
+    } catch {
+      // o aviso de erro já apareceu; o diálogo continua aberto
     } finally {
       setUnlinking(false);
     }

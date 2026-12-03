@@ -6,6 +6,10 @@ import { QUICK_QUESTIONS } from "../../lib/assistant-knowledge";
 import BrandLogo from "../_ui/BrandLogo";
 
 const STORE = "mr-assistente";
+// Ao sair: a próxima pessoa nesta aba não vê a conversa da anterior
+export function forgetAssistant() {
+  try { sessionStorage.removeItem(STORE); } catch {}
+}
 
 // Markdown simples e seguro (sem HTML): **negrito**, *itálico*/_itálico_, `código`, listas e quebras de linha
 function inline(text, key) {
@@ -99,6 +103,7 @@ export default function Assistant({ me, tab }) {
   const list = useRef(null);
   const field = useRef(null);
   const abort = useRef(null);
+  const cleared = useRef(null); // pedido interrompido por "Nova conversa"
 
   // conversa guardada na aba do navegador (some ao fechar a aba)
   useEffect(() => {
@@ -182,6 +187,7 @@ export default function Assistant({ me, tab }) {
       }
       setMessages((m) => [...m.slice(0, -1), { role: "assistant", content: acc || "Não consegui responder agora." }]);
     } catch (e) {
+      if (cleared.current === ctrl) return; // "Nova conversa" no meio da resposta: a lista já foi limpa
       const msg = e.name === "AbortError" ? "Resposta interrompida." : e.message === "Failed to fetch" ? "Sem conexão com o servidor." : e.message;
       setMessages((m) => [...m.slice(0, -1), { role: "assistant", content: msg, error: true }]);
     } finally {
@@ -191,6 +197,7 @@ export default function Assistant({ me, tab }) {
   }
 
   function clear() {
+    cleared.current = abort.current;
     abort.current?.abort();
     setMessages([]);
     try { sessionStorage.removeItem(STORE); } catch {}

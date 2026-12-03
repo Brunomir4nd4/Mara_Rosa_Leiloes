@@ -7,6 +7,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "../../../lib/auth";
 import { SESSION_COOKIE } from "../../../lib/session";
+import { lotForUser } from "../../../lib/visibility";
+import { seesFullData } from "../../../lib/roles";
 
 // Relatório de pista (pós-leilão). Fica em /painel/*, então só abre com login (middleware).
 export const dynamic = "force-dynamic";
@@ -37,7 +39,9 @@ export default async function RelatorioPage({ searchParams }) {
   const [entryList, lotList] = await Promise.all([listEntries(aid), listLots(aid)]);
   const auctionLabel = `${auction.name} · ${auction.date.split("-").reverse().join("/")}${auction.status === "FINALIZADO" ? " · finalizado" : " · em andamento"}`;
   const entriesById = new Map(entryList.map((e) => [e.id, e]));
-  const rows = lotList.filter((l) => l.kind !== "REFUGO").map((l) => { // refugo não vai para a pista
+  // vendedor (usuário Pista) não vê proposta nem o valor pedido pelo dono, igual à API (lib/visibility.js)
+  const showAsk = user.role !== "PISTA";
+  const rows = lotList.filter((l) => l.kind !== "REFUGO").map((l) => lotForUser(l, user)).map((l) => { // refugo não vai para a pista
     const entries = l.entryIds.map((id) => entriesById.get(id)).filter(Boolean);
     return { lot: l, entries, s: summarize(entries), status: l.pista?.status ?? "AGUARDANDO", p: l.pista ?? {} };
   });
@@ -118,7 +122,7 @@ export default async function RelatorioPage({ searchParams }) {
               <thead>
                 <tr>
                   <th>Lote</th><th>Fazenda</th><th className="n">Qtd.</th><th>Sexo / Tipo</th><th className="n">Idade</th><th>Raça</th>
-                  <th>Situação</th><th className="n">Vlr lote</th><th>Comprador</th><th>Prazo</th><th className="n">Proposta</th><th className="n">Pretendido</th>
+                  <th>Situação</th><th className="n">Vlr lote</th><th>Comprador</th><th>Prazo</th>{showAsk && <><th className="n">Proposta</th><th className="n">Pretendido</th></>}
                 </tr>
               </thead>
               <tbody>
@@ -134,8 +138,8 @@ export default async function RelatorioPage({ searchParams }) {
                     <td className="n strong">{r.status === "ARREMATADO" ? brl(r.p.value) : ""}</td>
                     <td>{r.p.buyer || ""}</td>
                     <td>{r.p.term || ""}</td>
-                    <td className="n">{r.p.proposal ? brl(r.p.proposal) : ""}</td>
-                    <td className="n">{r.p.ownerAsk ? brl(r.p.ownerAsk) : ""}</td>
+                    {showAsk && <><td className="n">{r.p.proposal ? brl(r.p.proposal) : ""}</td>
+                    <td className="n">{r.p.ownerAsk ? brl(r.p.ownerAsk) : ""}</td></>}
                   </tr>
                 ))}
               </tbody>
@@ -145,7 +149,7 @@ export default async function RelatorioPage({ searchParams }) {
                   <td className="n">{fmt(allHeads)}</td>
                   <td colSpan={4} />
                   <td className="n strong">{brl(revenue)}</td>
-                  <td colSpan={4} />
+                  <td colSpan={showAsk ? 4 : 2} />
                 </tr>
               </tfoot>
             </table>
@@ -173,7 +177,7 @@ export default async function RelatorioPage({ searchParams }) {
               </table>
             )}
           </div>
-          <div>
+          {showAsk && <div>
             <h3>Lotes defendidos</h3>
             {count("DEFENDIDO") === 0 ? (
               <p className="rp-empty">Nenhum lote defendido.</p>
@@ -193,11 +197,11 @@ export default async function RelatorioPage({ searchParams }) {
                 </tbody>
               </table>
             )}
-          </div>
+          </div>}
         </section>
 
         {/* leilão finalizado: fazendas com o cadastro de quando o leilão foi finalizado (edições depois não mudam) */}
-        {auction.status === "FINALIZADO" && auction.farmsSnapshot?.length > 0 && (
+        {auction.status === "FINALIZADO" && auction.farmsSnapshot?.length > 0 && seesFullData(user) && (
           <section className="rp-sec">
             <h3>Fazendas vendedoras · cadastro na finalização</h3>
             <table className="rp-table small">

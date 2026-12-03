@@ -35,7 +35,8 @@ export async function POST(request, { params }) {
       const body = await readJson(request);
       const blob = await checkBlob(body?.url, "lotes");
       if (!blob || !blob.pathname.startsWith(`lotes/${id}-`)) return fail("Vídeo não encontrado no storage. Envie de novo.", 400);
-      uploaded = { url: blob.url };
+      // reenvio do vídeo que já é do lote: não apaga no storage se o registro falhar
+      if (blob.url !== (await getLot(id))?.video?.url) uploaded = { url: blob.url };
       if (!TYPES[blob.contentType]) throw Object.assign(new Error("Formato não suportado. Envie MP4 (recomendado), WEBM ou MOV."), { status: 415 });
       video = { url: blob.url, type: blob.contentType, size: blob.size, width: dim(body.width), height: dim(body.height) };
     } else {

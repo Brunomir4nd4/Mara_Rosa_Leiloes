@@ -26,15 +26,15 @@ function FieldError({ id, message }) {
 }
 
 /* ---------- Formulário de retirada de um lote ---------- */
-function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
-  const [form, setForm] = useState(() => ({ ...EMPTY, pickedAt: toLocalInput() }));
+function PickupForm({ row, lastTruck, kept, onAdd, onPickupChange, onGtaWarn }) {
+  // o formulário é recriado a cada retirada (key com o saldo): o caminhão da anterior deste lote vem do quadro
+  const keptForLot = kept.current?.lotId === row.lot.id ? kept.current.truck : null;
+  const [form, setForm] = useState(() => ({ ...EMPTY, pickedAt: toLocalInput(), ...keptForLot }));
   const [gtaFile, setGtaFile] = useState(null); // anexo da GTA (opcional), enviado depois de registrar
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
-  // motorista, modelo e placa que ficaram da retirada anterior (não contam como "começou a preencher")
-  const keptTruck = useRef({});
 
 
   // data e hora automáticas (mesmo comportamento do desembarque)
@@ -60,7 +60,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
   const trucks = useKnownTrucks();
   // placa já usada: completa motorista e modelo vazios com os últimos usados com ela
   // caminhão que veio preenchido sozinho (mantido, "Usar o último", outra placa conhecida): pode ser trocado
-  const autoTruck = useRef({});
+  const autoTruck = useRef(keptForLot ? { ...keptForLot, plate: maskPlate(keptForLot.plate) } : {});
   const choosePlate = (v) => {
     const { form: next, auto } = withPlate(form, v, trucks, autoTruck.current);
     autoTruck.current = auto;
@@ -81,7 +81,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
       const pickup = await onAdd({ lotId: row.lot.id, quantity: n, pickedAt, driver: form.driver, truckModel: form.truckModel, plate: form.plate, gta: form.gta, notes: form.notes });
       // a GTA é de cada viagem: número e anexo não passam para a próxima retirada
       const pendingGta = gtaFile;
-      keptTruck.current = { driver: form.driver, truckModel: form.truckModel, plate: form.plate };
+      kept.current = { lotId: row.lot.id, truck: { driver: form.driver, truckModel: form.truckModel, plate: form.plate } };
       autoTruck.current = { plate: maskPlate(form.plate), driver: form.driver, truckModel: form.truckModel };
       forgetTrucks();
       setForm((f) => ({ ...EMPTY, pickedAt: toLocalInput(), driver: f.driver, truckModel: f.truckModel, plate: f.plate }));
@@ -193,6 +193,7 @@ function PickupForm({ row, lastTruck, onAdd, onPickupChange, onGtaWarn }) {
 export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove, onPickupChange, goToPista, locked = false }) {
   const [filter, setFilter] = useState("OPEN");
   const [gtaWarn, setGtaWarn] = useState(""); // retirada salva, mas o anexo da GTA falhou
+  const keptTruck = useRef(null); // { lotId, truck }: motorista, modelo e placa da última retirada, para a próxima do mesmo lote
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const confirmLeave = useConfirmLeave();
@@ -330,7 +331,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
               {current.saldo > 0 ? (
                 locked
                   ? <p className="lb-locked">Leilão finalizado: retiradas só para consulta.</p>
-                  : <PickupForm key={`${current.lot.id}-${current.picked}`} row={current} lastTruck={lastTruck} onAdd={onAdd}
+                  : <PickupForm key={`${current.lot.id}-${current.picked}`} row={current} lastTruck={lastTruck} kept={keptTruck} onAdd={onAdd}
                     onPickupChange={onPickupChange} onGtaWarn={setGtaWarn} />
               ) : (
                 <div className="rt-done">Todo o gado deste lote já foi retirado.</div>
