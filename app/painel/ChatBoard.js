@@ -326,7 +326,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest, onOpen
     setPanel(false);
     setMenu(null);
     nearBottom.current = true;
-    setTimeout(() => field.current?.focus(), 50);
+    setTimeout(() => field.current?.focus({ preventScroll: true }), 50);
   }
   const startWith = (contactId) => openChat(dmId(me.id, contactId));
 
@@ -376,7 +376,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest, onOpen
     if (kind === "photo" && file.size > 30 * 1024 * 1024) return push({ type: "error", title: "Foto muito grande", message: "O limite é 30 MB." });
     if (attach?.url) URL.revokeObjectURL(attach.url);
     setAttach({ file, kind, url: URL.createObjectURL(file) });
-    setTimeout(() => field.current?.focus(), 50);
+    setTimeout(() => field.current?.focus({ preventScroll: true }), 50);
   }
 
   async function sendAttach(caption) {
@@ -418,7 +418,7 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest, onOpen
   function startReply(m) {
     setMenu(null);
     setReplyTo(m);
-    setTimeout(() => field.current?.focus(), 30);
+    setTimeout(() => field.current?.focus({ preventScroll: true }), 30);
   }
 
   async function copyMsg(m) {

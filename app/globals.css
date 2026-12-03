@@ -1715,6 +1715,9 @@ a.ltab:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 /* painel de tema abre ao lado do menu (não fica cortado) */
 @media (min-width:761px){
  .dash .side{overflow:visible}
+ /* tela baixa (ex.: notebook 1366x768): só a lista de abas rola; Tema e Sair ficam sempre à vista */
+ .dash .side>nav{flex:0 1 auto;min-height:0;overflow:hidden auto;scrollbar-width:thin;padding-right:4px}
+ .dash .side>nav>*{flex-shrink:0}
  .theme-pop{left:calc(100% + 14px);bottom:-6px;animation-name:sel-in}
 }
 
