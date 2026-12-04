@@ -40,6 +40,9 @@ export default function AvatarEditor({ me, onClose, onSaved, onRemoved }) {
   const drag = useRef(null);
 
   useEffect(() => { ref.current?.showModal(); }, []);
+  // a imagem escolhida é mostrada pelo endereço temporário (blob:): só libera ao trocar de imagem ou fechar
+  const objUrl = useRef(null);
+  useEffect(() => () => { if (objUrl.current) URL.revokeObjectURL(objUrl.current); }, []);
 
   // escala para a imagem cobrir o círculo com zoom 1
   const base = img ? VIEW / Math.min(img.naturalWidth, img.naturalHeight) : 1;
@@ -60,7 +63,11 @@ export default function AvatarEditor({ me, onClose, onSaved, onRemoved }) {
     if (file.size > MAX_IN) return setError("Imagem acima de 15 MB.");
     const url = URL.createObjectURL(file);
     const im = new Image();
-    im.onload = () => { URL.revokeObjectURL(url); setImg(im); setZoom(1); setPos({ x: 0, y: 0 }); };
+    im.onload = () => {
+      if (objUrl.current) URL.revokeObjectURL(objUrl.current);
+      objUrl.current = url;
+      setImg(im); setZoom(1); setPos({ x: 0, y: 0 });
+    };
     im.onerror = () => { URL.revokeObjectURL(url); setError("Não foi possível abrir esta imagem."); };
     im.src = url;
   }
