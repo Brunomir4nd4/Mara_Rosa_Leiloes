@@ -1,7 +1,9 @@
 // Validação dos dados de leilão
 import { MAX_LOTS } from "../../../../lib/catalog";
 
-const isDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+// data que existe de verdade (Date.parse aceita 2026-02-31 e vira 3 de março)
+const isDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
+  && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 // Devolve { data } ou { error }. partial: só valida o que veio (edição)
 export function auctionInput(b, partial = false) {

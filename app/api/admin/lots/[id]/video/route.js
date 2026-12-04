@@ -1,6 +1,6 @@
 import { checkLotOpen, getLot, setLotVideo } from "../../../../../../lib/db";
 import { checkBlob, removeLotVideo } from "../../../../../../lib/blob";
-import { saveUpload } from "../../../../../../lib/files";
+import { BAD_FORMAT, headBytes, matchesFormat, saveUpload } from "../../../../../../lib/files";
 import { fail, json, readJson, requireTab, serverError } from "../../../../../../lib/api";
 import { logEvent } from "../../../../../../lib/logs";
 import { lotViewForUser } from "../../../../../../lib/visibility";
@@ -11,6 +11,27 @@ export const dynamic = "force-dynamic";
 // O arquivo é guardado como veio (sem recompressão), preservando a qualidade original.
 const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
 const TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+
+// Primeiros bytes de um arquivo do Blob (store público). Falha de rede: erro 502, e o envio é desfeito.
+async function readStart(url, bytes) {
+  try {
+    const res = await fetch(url, { headers: { range: `bytes=0-${bytes - 1}` }, signal: AbortSignal.timeout(15000) });
+    if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+    // lê só o começo, mesmo que o storage ignore o Range e mande o arquivo inteiro
+    const reader = res.body.getReader();
+    let head = new Uint8Array(0);
+    while (head.length < bytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head = new Uint8Array([...head, ...value.subarray(0, bytes - head.length)]);
+    }
+    reader.cancel().catch(() => {});
+    return head;
+  } catch (e) {
+    console.error("Não foi possível conferir o vídeo no storage:", e.message);
+    throw Object.assign(new Error("Não foi possível conferir o vídeo enviado. Tente de novo."), { status: 502 });
+  }
+}
 
 const dim = (v) => {
   const n = Number(v);
@@ -35,8 +56,12 @@ export async function POST(request, { params }) {
       const body = await readJson(request);
       const blob = await checkBlob(body?.url, "lotes");
       if (!blob || !blob.pathname.startsWith(`lotes/${id}-`)) return fail("Vídeo não encontrado no storage. Envie de novo.", 400);
-      uploaded = { url: blob.url };
-      if (!TYPES[blob.contentType]) throw Object.assign(new Error("Formato não suportado. Envie MP4 (recomendado), WEBM ou MOV."), { status: 415 });
+      // reenvio do vídeo que já é do lote: não apaga no storage se o registro falhar
+      if (blob.url !== (await getLot(id))?.video?.url) uploaded = { url: blob.url };
+      const ext = TYPES[blob.contentType];
+      if (!ext) throw Object.assign(new Error("Formato não suportado. Envie MP4 (recomendado), WEBM ou MOV."), { status: 415 });
+      // o tipo do Blob vem do navegador: confere os primeiros bytes do arquivo, como no envio pelo GridFS
+      if (!matchesFormat(ext, await readStart(blob.url, headBytes(ext)))) throw Object.assign(new Error(BAD_FORMAT), { status: 415 });
       video = { url: blob.url, type: blob.contentType, size: blob.size, width: dim(body.width), height: dim(body.height) };
     } else {
       if (process.env.BLOB_READ_WRITE_TOKEN) return fail("Envie o vídeo pelo storage de arquivos (atualize a página).", 400);

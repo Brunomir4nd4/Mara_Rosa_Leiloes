@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { criadorPendente } from "./FarmForm";
 import { isCalfRefugo, isHead } from "../../lib/catalog";
+import { destinoOf } from "../../lib/refugo-destino";
 
 // Número que "sobe" até o valor ao aparecer (respeita quem prefere menos movimento)
 export function CountUp({ value, ms = 900 }) {
@@ -44,7 +45,7 @@ export default function Kpis({ tab, farms, entries, criadores }) {
         { label: "Hoje", value: heads(entries.filter((e) => e.arrivedAt && new Date(e.arrivedAt).toLocaleDateString("sv-SE") === today)), hint: "cabeças desembarcadas hoje" },
         { label: "Refugo", value: heads(entries.filter((e) => e.kind === "REFUGO")), hint: calves ? `cabeças com problema · + ${calves} ${calves === 1 ? "cria separada" : "crias separadas"}` : "cabeças com problema", tone: "warn" },
         // "Sem lote" é o que falta vincular: a cria separada também precisa ir para um lote de refugo
-        { label: "Sem lote", value: entries.filter((e) => !e.lotId).reduce((t, e) => t + (Number(e.quantity) || 0), 0), hint: (() => { const c = entries.filter((e) => !e.lotId && isCalfRefugo(e)).reduce((t, e) => t + (Number(e.quantity) || 0), 0); return c ? `falta vincular na aba Lotes · inclui ${c} ${c === 1 ? "cria" : "crias"}` : "falta vincular na aba Lotes"; })(), tone: "info" },
+        { label: "Sem lote", value: entries.filter((e) => !e.lotId && destinoOf(e) === "RECINTO").reduce((t, e) => t + (Number(e.quantity) || 0), 0), hint: (() => { const c = entries.filter((e) => !e.lotId && destinoOf(e) === "RECINTO" && isCalfRefugo(e)).reduce((t, e) => t + (Number(e.quantity) || 0), 0); return c ? `falta vincular na aba Lotes · inclui ${c} ${c === 1 ? "cria" : "crias"}` : "falta vincular na aba Lotes"; })(), tone: "info" },
       ];
   return (
     <dl className="kpis">

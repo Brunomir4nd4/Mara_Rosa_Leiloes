@@ -121,10 +121,10 @@ export default function AccessPanel({ api, push }) {
       {data && (
         <>
           <dl className="kpis acc-kpis">
-            <div className="kpi" style={{ "--i": 0 }}><dt>Clientes cadastrados</dt><dd>{fmtN(k.clients)}</dd><p>{fmtN(k.activeClients)} ativos</p></div>
+            <div className="kpi" style={{ "--i": 0 }}><dt>Clientes cadastrados</dt><dd>{fmtN(k.clients)}</dd><p>{fmtN(k.activeClients)} {k.activeClients === 1 ? "ativo" : "ativos"}</p></div>
             <div className="kpi t-info" style={{ "--i": 1 }}><dt>Novos em 7 dias</dt><dd>{fmtN(k.newClients7d)}</dd><p>cadastros pelo site</p></div>
             <div className="kpi hl" style={{ "--i": 2 }}><dt>Acessando agora</dt><dd>{fmtN(k.onlineNow)}</dd><p>{fmtN(k.onlineClients)} {k.onlineClients === 1 ? "cliente" : "clientes"} · {fmtN(k.onlineNow - k.onlineClients)} da equipe</p></div>
-            <div className="kpi" style={{ "--i": 3 }}><dt>Logins hoje</dt><dd>{fmtN(k.loginsToday)}</dd><p>{fmtN(k.sessions)} sessões abertas</p></div>
+            <div className="kpi" style={{ "--i": 3 }}><dt>Logins hoje</dt><dd>{fmtN(k.loginsToday)}</dd><p>{fmtN(k.sessions)} {k.sessions === 1 ? "sessão aberta" : "sessões abertas"}</p></div>
           </dl>
           <p className="acc-hint">
             <Icon name="info" size={14} />

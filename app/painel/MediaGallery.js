@@ -144,7 +144,9 @@ export default function MediaGallery({ entry, onChange, editable = false, compac
 
   async function remove(m) {
     if (!(await confirm({ title: `Remover ${m.kind === "photo" ? "esta foto" : "este vídeo"}?`, message: "Não dá para desfazer.", confirmLabel: "Remover" }))) return;
-    const res = await fetch(`/api/admin/entries/${entry.id}/media/${m.id}`, { method: "DELETE" });
+    let res;
+    try { res = await fetch(`/api/admin/entries/${entry.id}/media/${m.id}`, { method: "DELETE" }); }
+    catch { return setError("Sem conexão com o servidor. Tente de novo."); }
     const data = await res.json().catch(() => ({}));
     if (res.ok) onChange?.(data);
     else setError(data.error || "Não foi possível remover.");

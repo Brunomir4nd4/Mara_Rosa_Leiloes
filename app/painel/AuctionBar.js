@@ -186,7 +186,7 @@ export default function AuctionBar({ auctions, current, onChoose, onSave, onRefr
               <button key={a.id} type="button" role="option" aria-selected={a.id === current?.id} className={`ab-opt${a.id === current?.id ? " on" : ""}`}
                 onClick={() => { setOpen(false); onChoose(a.id); }}>
                 <span className="ab-cal sm" aria-hidden="true"><b>{a.date.slice(8, 10)}</b><small>{new Date(`${a.date}T12:00:00`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</small></span>
-                <span className="ab-txt"><strong>{a.name}</strong><span>{fmtDay(a.date)} · {a.linked} {a.linked === 1 ? "lote" : "lotes"} · {a.sold} vendidos</span></span>
+                <span className="ab-txt"><strong>{a.name}</strong><span>{fmtDay(a.date)} · {a.linked} {a.linked === 1 ? "lote" : "lotes"} · {a.sold} {a.sold === 1 ? "vendido" : "vendidos"}</span></span>
                 {a.id === current?.id && <Icon name="spark" size={14} />}
               </button>
             ))}

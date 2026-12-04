@@ -62,9 +62,9 @@ function HourlyChart({ hourly }) {
             {tip === i && (
               <div className={`inf-tip${i > 17 ? " left" : ""}`} role="tooltip">
                 <b>{hourLabel(new Date(h.t).toISOString())}</b>
-                <span>{h.n} eventos</span>
-                {h.warn > 0 && <span className="t-warn">{h.warn} alertas</span>}
-                {h.error > 0 && <span className="t-error">{h.error} erros</span>}
+                <span>{h.n} {h.n === 1 ? "evento" : "eventos"}</span>
+                {h.warn > 0 && <span className="t-warn">{h.warn} {h.warn === 1 ? "alerta" : "alertas"}</span>}
+                {h.error > 0 && <span className="t-error">{h.error} {h.error === 1 ? "erro" : "erros"}</span>}
               </div>
             )}
           </div>
@@ -94,13 +94,26 @@ export default function InfraPanel({ api }) {
   }, []);
 
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
-  const loadLogs = useCallback((append = false, before = null) => {
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+  // refresh (atualização automática): junta os eventos novos no topo, sem perder as páginas antigas já carregadas.
+  // Se a página nova não encosta nas carregadas (mais de 100 eventos desde a última), recomeça dela:
+  // juntar deixaria um buraco no meio da lista.
+  const loadLogs = useCallback((append = false, before = null, refresh = false) => {
     const q = new URLSearchParams(query);
     q.set("limit", "100");
     if (before) q.set("before", before);
     return apiRef.current(`/api/admin/logs?${q}`).then((list) => {
-      setLogs((old) => (append ? [...(old ?? []), ...list] : list));
-      setMore(list.length === 100);
+      if (queryRef.current !== query) return; // filtro mudou enquanto carregava: resposta velha
+      const old = logsRef.current;
+      const have = new Set((old ?? []).map((l) => l.id));
+      const merge = refresh && !append && old?.length > list.length && list.some((l) => have.has(l.id));
+      if (append) setLogs((o) => [...(o ?? []), ...list]);
+      else if (merge) setLogs((o) => { const h = new Set(o.map((l) => l.id)); return [...list.filter((l) => !h.has(l.id)), ...o]; });
+      else setLogs(list);
+      if (!merge) setMore(list.length === 100);
     }).catch((e) => setMErr(e.message));
   }, [query]);
 
@@ -113,7 +126,7 @@ export default function InfraPanel({ api }) {
   // atualização automática a cada 15 s (métricas e primeira página do log)
   useEffect(() => {
     if (!auto) return;
-    const t = setInterval(() => { loadMetrics(); loadLogs(); }, 15000);
+    const t = setInterval(() => { loadMetrics(); loadLogs(false, null, true); }, 15000);
     return () => clearInterval(t);
   }, [auto, loadMetrics, loadLogs]);
 
@@ -155,9 +168,9 @@ export default function InfraPanel({ api }) {
             </div>
             <dl className="kpis inf-kpis">
               <div className="kpi" style={{ "--i": 0 }}><dt>Online agora</dt><dd>{fmt(m.security.online)}</dd><p>{fmt(m.security.active24h)} usaram nas últimas 24 h</p></div>
-              <div className="kpi" style={{ "--i": 1 }}><dt>Sessões ativas</dt><dd>{fmt(m.security.sessions)}</dd><p>{fmt(m.security.logins)} logins em 24 h</p></div>
-              <div className={`kpi${m.security.failed + m.security.blocked ? " t-warn" : ""}`} style={{ "--i": 2 }}><dt>Falhas de login (24 h)</dt><dd>{fmt(m.security.failed)}</dd><p>{fmt(m.security.blocked)} bloqueios · {fmt(m.security.forbidden)} acessos negados</p></div>
-              <div className={`kpi${errors24 ? " t-warn" : " t-info"}`} style={{ "--i": 3 }}><dt>Erros (24 h)</dt><dd>{fmt(errors24)}</dd><p>{fmt(m.logs.last24h.warn)} alertas · {fmt(m.logs.total)} eventos guardados</p></div>
+              <div className="kpi" style={{ "--i": 1 }}><dt>Sessões ativas</dt><dd>{fmt(m.security.sessions)}</dd><p>{fmt(m.security.logins)} {m.security.logins === 1 ? "login" : "logins"} em 24 h</p></div>
+              <div className={`kpi${m.security.failed + m.security.blocked ? " t-warn" : ""}`} style={{ "--i": 2 }}><dt>Falhas de login (24 h)</dt><dd>{fmt(m.security.failed)}</dd><p>{fmt(m.security.blocked)} {m.security.blocked === 1 ? "bloqueio" : "bloqueios"} · {fmt(m.security.forbidden)} {m.security.forbidden === 1 ? "acesso negado" : "acessos negados"}</p></div>
+              <div className={`kpi${errors24 ? " t-warn" : " t-info"}`} style={{ "--i": 3 }}><dt>Erros (24 h)</dt><dd>{fmt(errors24)}</dd><p>{fmt(m.logs.last24h.warn)} {m.logs.last24h.warn === 1 ? "alerta" : "alertas"} · {fmt(m.logs.total)} {m.logs.total === 1 ? "evento guardado" : "eventos guardados"}</p></div>
             </dl>
           </section>
 
