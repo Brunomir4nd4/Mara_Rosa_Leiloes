@@ -62,8 +62,8 @@ function HourlyChart({ hourly }) {
             {tip === i && (
               <div className={`inf-tip${i > 17 ? " left" : ""}`} role="tooltip">
                 <b>{hourLabel(new Date(h.t).toISOString())}</b>
-                <span>{h.n} eventos</span>
-                {h.warn > 0 && <span className="t-warn">{h.warn} alertas</span>}
+                <span>{h.n} {h.n === 1 ? "evento" : "eventos"}</span>
+                {h.warn > 0 && <span className="t-warn">{h.warn} {h.warn === 1 ? "alerta" : "alertas"}</span>}
                 {h.error > 0 && <span className="t-error">{h.error} erros</span>}
               </div>
             )}
@@ -166,9 +166,9 @@ export default function InfraPanel({ api }) {
             </div>
             <dl className="kpis inf-kpis">
               <div className="kpi" style={{ "--i": 0 }}><dt>Online agora</dt><dd>{fmt(m.security.online)}</dd><p>{fmt(m.security.active24h)} usaram nas últimas 24 h</p></div>
-              <div className="kpi" style={{ "--i": 1 }}><dt>Sessões ativas</dt><dd>{fmt(m.security.sessions)}</dd><p>{fmt(m.security.logins)} logins em 24 h</p></div>
-              <div className={`kpi${m.security.failed + m.security.blocked ? " t-warn" : ""}`} style={{ "--i": 2 }}><dt>Falhas de login (24 h)</dt><dd>{fmt(m.security.failed)}</dd><p>{fmt(m.security.blocked)} bloqueios · {fmt(m.security.forbidden)} acessos negados</p></div>
-              <div className={`kpi${errors24 ? " t-warn" : " t-info"}`} style={{ "--i": 3 }}><dt>Erros (24 h)</dt><dd>{fmt(errors24)}</dd><p>{fmt(m.logs.last24h.warn)} alertas · {fmt(m.logs.total)} eventos guardados</p></div>
+              <div className="kpi" style={{ "--i": 1 }}><dt>Sessões ativas</dt><dd>{fmt(m.security.sessions)}</dd><p>{fmt(m.security.logins)} {m.security.logins === 1 ? "login" : "logins"} em 24 h</p></div>
+              <div className={`kpi${m.security.failed + m.security.blocked ? " t-warn" : ""}`} style={{ "--i": 2 }}><dt>Falhas de login (24 h)</dt><dd>{fmt(m.security.failed)}</dd><p>{fmt(m.security.blocked)} {m.security.blocked === 1 ? "bloqueio" : "bloqueios"} · {fmt(m.security.forbidden)} {m.security.forbidden === 1 ? "acesso negado" : "acessos negados"}</p></div>
+              <div className={`kpi${errors24 ? " t-warn" : " t-info"}`} style={{ "--i": 3 }}><dt>Erros (24 h)</dt><dd>{fmt(errors24)}</dd><p>{fmt(m.logs.last24h.warn)} {m.logs.last24h.warn === 1 ? "alerta" : "alertas"} · {fmt(m.logs.total)} {m.logs.total === 1 ? "evento guardado" : "eventos guardados"}</p></div>
             </dl>
           </section>
 

@@ -118,7 +118,7 @@ export default function SellerQueue({ me, lots, entries, onClaim, onSetSale, sel
       <dl className="ps-stats">
         <div className="hl"><dt>A registrar</dt><dd>{open.length}</dd><span className="ps-sub">{open.length ? "lotes arrematados sem vendedor" : "nenhum lote esperando"}</span></div>
         <div className="c-arr"><dt>{office ? "Registrados" : "Meus arremates"}</dt><dd>{listed.length}</dd></div>
-        <div className="money-stat"><dt>{office ? "Total registrado" : "Meu total vendido"}</dt><dd>{brl(total)}</dd><span className="ps-sub">{heads ? `${fmt(heads)} cabeças` : "—"}</span></div>
+        <div className="money-stat"><dt>{office ? "Total registrado" : "Meu total vendido"}</dt><dd>{brl(total)}</dd><span className="ps-sub">{heads ? `${fmt(heads)} ${heads === 1 ? "cabeça" : "cabeças"}` : "—"}</span></div>
         {office
           ? <div><dt>Vendedores</dt><dd>{sellersCount}</dd><span className="ps-sub">com venda registrada</span></div>
           : <div><dt>De outros vendedores</dt><dd>{claimed.length - mine.length}</dd></div>}

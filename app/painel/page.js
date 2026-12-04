@@ -364,7 +364,7 @@ export default function PainelPage() {
       setPickups((l) => [pickup, ...l]);
       setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
       const saldo = Math.max(0, (lot.heads ?? 0) - (lot.pickedUp ?? 0));
-      push({ title: `Retirada do lote ${pad(lot.lot)} registrada`, message: `${pickup.quantity} cabeças · ${pickup.buyer}. ${saldo ? `Saldo: ${saldo}.` : "Lote concluído."}` });
+      push({ title: `Retirada do lote ${pad(lot.lot)} registrada`, message: `${pickup.quantity} ${pickup.quantity === 1 ? "cabeça" : "cabeças"} · ${pickup.buyer}. ${saldo ? `Saldo: ${saldo}.` : "Lote concluído."}` });
       return pickup; // o formulário envia o anexo da GTA (opcional) depois
     } catch (e) {
       push({ type: "error", title: "Não foi possível registrar a retirada", message: e.message });
@@ -377,7 +377,7 @@ export default function PainelPage() {
       const { lot } = await api(`/api/admin/pickups/${p.id}`, { method: "DELETE" });
       setPickups((l) => l.filter((x) => x.id !== p.id));
       if (lot) setLots((l) => l.map((x) => (x.id === lot.id ? lot : x)));
-      push({ type: "info", title: "Retirada desfeita", message: `${p.quantity} cabeças voltaram para o saldo do lote ${pad(p.lot)}.` });
+      push({ type: "info", title: "Retirada desfeita", message: `${p.quantity === 1 ? "1 cabeça voltou" : `${p.quantity} cabeças voltaram`} para o saldo do lote ${pad(p.lot)}.` });
     } catch (e) {
       push({ type: "error", title: "Não foi possível desfazer", message: e.message });
     }

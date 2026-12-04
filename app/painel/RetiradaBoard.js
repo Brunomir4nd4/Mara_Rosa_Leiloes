@@ -236,7 +236,7 @@ export default function RetiradaBoard({ lots, entries, pickups, onAdd, onRemove,
   const currentPickups = current ? pickups.filter((p) => p.lotId === current.lot.id) : [];
 
   async function remove(p) {
-    if (!(await confirm({ title: `Desfazer a retirada de ${p.quantity} cabeças do lote ${pad(p.lot)}?`, message: "O saldo volta para o lote.", confirmLabel: "Desfazer retirada" }))) return;
+    if (!(await confirm({ title: `Desfazer a retirada de ${p.quantity} ${p.quantity === 1 ? "cabeça" : "cabeças"} do lote ${pad(p.lot)}?`, message: "O saldo volta para o lote.", confirmLabel: "Desfazer retirada" }))) return;
     await onRemove(p);
   }
 
