@@ -245,7 +245,9 @@ export default function ChatBoard({ me, api, push, onUnread, openRequest, onOpen
   const loadMessages = useCallback(async (chatId, initialLoad) => {
     const current = msgs[chatId] ?? [];
     const last = current.filter((m) => !m.pending).at(-1);
-    // a cada ~20 s recarrega as últimas mensagens inteiras para pegar as apagadas por outra pessoa
+    // a cada ~20 s recarrega as últimas mensagens inteiras para pegar as apagadas por outra pessoa.
+    // Limite conhecido: a recarga cobre só a última página (80 mensagens, lib/chat.js); uma mensagem
+    // mais antiga apagada some para os outros só quando eles reabrem a conversa.
     const full = !initialLoad && last && ++pollCount.current % 8 === 0;
     const url = `/api/chat/${enc(chatId)}/messages${!initialLoad && last && !full ? `?after=${encodeURIComponent(last.createdAt)}` : ""}`;
     try {

@@ -64,7 +64,7 @@ function HourlyChart({ hourly }) {
                 <b>{hourLabel(new Date(h.t).toISOString())}</b>
                 <span>{h.n} {h.n === 1 ? "evento" : "eventos"}</span>
                 {h.warn > 0 && <span className="t-warn">{h.warn} {h.warn === 1 ? "alerta" : "alertas"}</span>}
-                {h.error > 0 && <span className="t-error">{h.error} erros</span>}
+                {h.error > 0 && <span className="t-error">{h.error} {h.error === 1 ? "erro" : "erros"}</span>}
               </div>
             )}
           </div>
@@ -96,22 +96,24 @@ export default function InfraPanel({ api }) {
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const queryRef = useRef(query);
   queryRef.current = query;
-  // refresh (atualização automática): junta os eventos novos no topo, sem perder as páginas antigas já carregadas
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+  // refresh (atualização automática): junta os eventos novos no topo, sem perder as páginas antigas já carregadas.
+  // Se a página nova não encosta nas carregadas (mais de 100 eventos desde a última), recomeça dela:
+  // juntar deixaria um buraco no meio da lista.
   const loadLogs = useCallback((append = false, before = null, refresh = false) => {
     const q = new URLSearchParams(query);
     q.set("limit", "100");
     if (before) q.set("before", before);
     return apiRef.current(`/api/admin/logs?${q}`).then((list) => {
       if (queryRef.current !== query) return; // filtro mudou enquanto carregava: resposta velha
-      setLogs((old) => {
-        if (append) return [...(old ?? []), ...list];
-        if (refresh && old?.length > list.length) {
-          const have = new Set(old.map((l) => l.id));
-          return [...list.filter((l) => !have.has(l.id)), ...old];
-        }
-        return list;
-      });
-      if (!refresh || append) setMore(list.length === 100);
+      const old = logsRef.current;
+      const have = new Set((old ?? []).map((l) => l.id));
+      const merge = refresh && !append && old?.length > list.length && list.some((l) => have.has(l.id));
+      if (append) setLogs((o) => [...(o ?? []), ...list]);
+      else if (merge) setLogs((o) => { const h = new Set(o.map((l) => l.id)); return [...list.filter((l) => !h.has(l.id)), ...o]; });
+      else setLogs(list);
+      if (!merge) setMore(list.length === 100);
     }).catch((e) => setMErr(e.message));
   }, [query]);
 
